@@ -127,3 +127,83 @@
 .ff-node-card .react-flow__handle-bottom {
   bottom: -4px;
 }
+
+.ff-node-card__select-btn {
+  width: 100%;
+  margin-top: 2px;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 6px;
+  background: #ececef;
+  color: #3a342e;
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.ff-node-card__select-btn:hover {
+  background: #e2e0dc;
+}
+
+.ff-node-card__select-btn--stop {
+  background: #3a404a;
+  color: #e8e4de;
+}
+
+.ff-node-card__select-btn--stop:hover {
+  background: #2f343c;
+}
+
+.ff-node-card__route-btn {
+  display: none;
+  width: 100%;
+  margin-top: 2px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 6px;
+  background: #c96b8c;
+  color: #fff;
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ff-node-card--select-eligible:hover .ff-node-card__route-btn,
+.ff-node-card--select-eligible:focus-within .ff-node-card__route-btn {
+  display: block;
+}
+
+.ff-node-card--select-eligible .ff-node-card__body {
+  border-color: #c9c4bb;
+}
+
+.ff-node-card--select-eligible:hover .ff-node-card__body,
+.ff-node-card--select-eligible:focus-within .ff-node-card__body {
+  border-color: #9b4a6b;
+  border-width: 2px;
+  box-shadow: 0 0 0 2px rgb(201 107 140 / 18%);
+}
+
+.ff-node-card--select-ineligible {
+  opacity: 0.38;
+  pointer-events: none;
+}
+
+.ff-node-card--select-target {
+  pointer-events: auto;
+}
+
+.ff-node-card--select-target .ff-node-card__body {
+  border-color: var(--copper);
+  border-width: 2px;
+}
+
+.ff-node-card--select-eligible {
+  cursor: pointer;
+  pointer-events: auto;
+}

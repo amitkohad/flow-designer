@@ -47,6 +47,15 @@ export function nodeTitle(node: DraftNode): string {
   return node.type
 }
 
+/** Merge card subtitle from inbound branch count (Figma US4). */
+export function mergeBranchesSubtitle(inboundCount: number): string {
+  return `Merges ${inboundCount} branches together`
+}
+
+export function inboundMergeCount(graph: DraftGraph, mergeId: string): number {
+  return graph.edges.filter((e) => e.target === mergeId).length
+}
+
 export function nodeSubtitle(node: DraftNode, fallback: string): string {
   const data = node.data ?? node.config ?? {}
   if (typeof data.subtitle === 'string' && data.subtitle.trim()) {
@@ -61,6 +70,18 @@ export function nodeSubtitle(node: DraftNode, fallback: string): string {
     return `Wait ${data.duration_seconds}s`
   }
   return fallback
+}
+
+/** Display subtitle; Merge always reflects current inbound edges. */
+export function displayNodeSubtitle(
+  graph: DraftGraph,
+  node: DraftNode,
+  fallback: string,
+): string {
+  if (node.type === 'Merge') {
+    return mergeBranchesSubtitle(inboundMergeCount(graph, node.id))
+  }
+  return nodeSubtitle(node, fallback)
 }
 
 function newId(prefix: string): string {
@@ -165,14 +186,30 @@ export function insertNodeOnEdge(
   const midY = (sourceY + newTargetY) / 2
 
   const newNodeId = newId('n')
+  const isMerge = catalog.type === 'Merge'
   const newNode: DraftNode = {
     id: newNodeId,
     type: catalog.type,
     position: { x: midX, y: midY },
     data: {
       label: catalog.defaultLabel,
-      subtitle: catalog.defaultSubtitle,
+      // Linear splice creates one inbound; Merge subtitle tracks branch count.
+      subtitle: isMerge
+        ? mergeBranchesSubtitle(1)
+        : catalog.defaultSubtitle,
       ...(catalog.defaultData ?? {}),
+      ...(isMerge
+        ? {
+            join_policy: {
+              mode: 'wait_all',
+              n_of_m: null,
+              fail_fast: false,
+              ignore_failures: false,
+              per_branch_timeout_seconds: null,
+              overall_timeout_seconds: null,
+            },
+          }
+        : {}),
     },
   }
 
@@ -292,4 +329,113 @@ function insertSplitFanOut(
       ...rejoinEdges,
     ],
   }
+}
+
+/** Types that cannot be routed into a Merge via SELECT NODES. */
+const MERGE_ROUTE_INELIGIBLE_TYPES = new Set([
+  'Merge',
+  'End',
+  'Manual',
+  'Split',
+])
+
+function canReach(
+  graph: DraftGraph,
+  fromId: string,
+  toId: string,
+): boolean {
+  const seen = new Set<string>()
+  const stack = [fromId]
+  while (stack.length > 0) {
+    const current = stack.pop()!
+    if (current === toId) return true
+    if (seen.has(current)) continue
+    seen.add(current)
+    for (const edge of graph.edges) {
+      if (edge.source === current) stack.push(edge.target)
+    }
+  }
+  return false
+}
+
+export type MergeSelectEligibility = 'eligible' | 'already_routed' | 'ineligible'
+
+/** Classify a node for Merge SELECT NODES mode. */
+export function mergeSelectEligibility(
+  graph: DraftGraph,
+  mergeId: string,
+  nodeId: string,
+): MergeSelectEligibility {
+  if (nodeId === mergeId) return 'ineligible'
+  const node = graph.nodes.find((n) => n.id === nodeId)
+  if (!node) return 'ineligible'
+  if (MERGE_ROUTE_INELIGIBLE_TYPES.has(node.type)) return 'ineligible'
+  if (graph.edges.some((e) => e.source === nodeId && e.target === mergeId)) {
+    return 'already_routed'
+  }
+  // Avoid cycles: Merge must not already reach the candidate.
+  if (canReach(graph, mergeId, nodeId)) return 'ineligible'
+  return 'eligible'
+}
+
+function withUpdatedMergeSubtitle(
+  graph: DraftGraph,
+  mergeId: string,
+): DraftGraph {
+  const count = inboundMergeCount(graph, mergeId)
+  const subtitle = mergeBranchesSubtitle(count)
+  return {
+    ...graph,
+    nodes: graph.nodes.map((node) => {
+      if (node.id !== mergeId) return node
+      const data = { ...(node.data ?? {}), subtitle }
+      return { ...node, data }
+    }),
+  }
+}
+
+/**
+ * Route a branch node into Merge: pink inbound edge, orphan End cleanup,
+ * Merge subtitle update. Missing / ineligible targets leave the graph unchanged.
+ */
+export function routeNodeToMerge(
+  graph: DraftGraph,
+  mergeId: string,
+  sourceId: string,
+): DraftGraph {
+  const merge = graph.nodes.find((n) => n.id === mergeId && n.type === 'Merge')
+  if (!merge) return graph
+  if (mergeSelectEligibility(graph, mergeId, sourceId) !== 'eligible') {
+    return graph
+  }
+
+  const outgoing = graph.edges.filter((e) => e.source === sourceId)
+  const removedEndIds = new Set<string>()
+  for (const edge of outgoing) {
+    const target = graph.nodes.find((n) => n.id === edge.target)
+    if (target?.type === 'End') {
+      removedEndIds.add(target.id)
+    }
+  }
+
+  // Drop non-Merge outs from the selected node (reroute into Merge).
+  let edges = graph.edges.filter(
+    (e) => !(e.source === sourceId && e.target !== mergeId),
+  )
+  edges = [
+    ...edges,
+    { id: newId('e'), source: sourceId, target: mergeId },
+  ]
+
+  // Orphan End cleanup: remove Ends that lost their last inbound.
+  const orphanEnds = [...removedEndIds].filter((endId) => {
+    return !edges.some((e) => e.target === endId)
+  })
+  const orphanSet = new Set(orphanEnds)
+  const nodes = graph.nodes.filter((n) => !orphanSet.has(n.id))
+  edges = edges.filter(
+    (e) => !orphanSet.has(e.source) && !orphanSet.has(e.target),
+  )
+
+  return withUpdatedMergeSubtitle({ ...graph, nodes, edges }, mergeId)
 }

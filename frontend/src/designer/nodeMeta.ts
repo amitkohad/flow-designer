@@ -67,7 +67,7 @@ export const DEFAULT_SUBTITLES: Record<string, string> = {
   Wait: 'Delay with Workflow timer',
   End: 'Terminal step',
   Split: 'Fan-out parallel branches',
-  Merge: 'Join parallel branches',
+  Merge: 'Merges 0 branches together',
   HumanApproval: 'Await human decision',
 }
 

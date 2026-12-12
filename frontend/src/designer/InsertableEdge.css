@@ -57,3 +57,13 @@
   color: var(--copper);
   outline: none;
 }
+
+.ff-edge-insert--merge .ff-edge-insert__btn {
+  border-color: #c96b8c;
+  color: #c96b8c;
+}
+
+.ff-flow-canvas .react-flow__edge.ff-edge--merge-inbound .react-flow__edge-path,
+.ff-flow-canvas .react-flow__edge-path.ff-edge--merge-inbound {
+  stroke: #c96b8c;
+}

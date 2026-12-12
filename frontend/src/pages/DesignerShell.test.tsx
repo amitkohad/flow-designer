@@ -181,3 +181,62 @@ describe('Designer Split paths (C3 US3)', () => {
     expect(screen.getByText('Path C')).toBeInTheDocument()
   })
 })
+
+describe('Designer Merge SELECT NODES (C4 US4)', () => {
+  it('enters select mode with banner, dim, STOP cancel; routes Sanctions', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter initialEntries={['/flows/demo-merge']}>
+        <Routes>
+          <Route path="/flows/:flowId" element={<DesignerShell />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByTestId('flow-canvas')).toBeInTheDocument()
+    expect(await screen.findByText('Merge checks')).toBeInTheDocument()
+    expect(screen.getByText('Merges 1 branches together')).toBeInTheDocument()
+
+    await user.click(screen.getByTestId('merge-select-nodes'))
+
+    expect(await screen.findByTestId('select-nodes-banner')).toBeInTheDocument()
+    expect(screen.getByText('Pick a Node to Route to…')).toBeInTheDocument()
+    expect(screen.getByTestId('flow-canvas')).toHaveAttribute(
+      'data-select-mode',
+      'true',
+    )
+    expect(screen.getByTestId('merge-stop-selecting')).toBeInTheDocument()
+
+    // Cancel via STOP SELECTING NODES.
+    await user.click(screen.getByTestId('merge-stop-selecting'))
+    expect(screen.queryByTestId('select-nodes-banner')).not.toBeInTheDocument()
+    expect(screen.getByTestId('flow-canvas')).toHaveAttribute(
+      'data-select-mode',
+      'false',
+    )
+
+    // Re-enter and route Sanctions → Merge (orphan End cleanup + subtitle).
+    await user.click(screen.getByTestId('merge-select-nodes'))
+    expect(await screen.findByTestId('select-nodes-banner')).toBeInTheDocument()
+
+    const sanctions = screen.getByText('Sanctions screen').closest(
+      '[data-testid="flow-node-card"]',
+    )
+    expect(sanctions).not.toBeNull()
+    const routeBtn = sanctions!.querySelector(
+      '[data-testid="route-to-merge"]',
+    ) as HTMLButtonElement | null
+    // Route button appears on eligible hover styles; click the card itself.
+    if (routeBtn) {
+      await user.click(routeBtn)
+    } else {
+      await user.click(sanctions!)
+    }
+
+    await waitFor(() => {
+      expect(screen.getByText('Merges 2 branches together')).toBeInTheDocument()
+    })
+    // Credit (pre-routed) + Sanctions (just routed) both show already-routed hint.
+    expect(screen.getAllByText('Already routed').length).toBeGreaterThanOrEqual(2)
+  })
+})
