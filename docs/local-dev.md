@@ -5,6 +5,8 @@
 - Python 3.11+
 - Node.js 20+ and npm
 
+On Windows, run the `.sh` scripts from Git Bash. The Python scripts accept Python on `python3`, `python`, or the `py -3` launcher.
+
 ## FastAPI BFF
 
 ```bash

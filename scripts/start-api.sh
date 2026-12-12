@@ -3,13 +3,10 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/scripts/python-venv.sh"
 cd "$ROOT/backend"
 
-if [[ ! -d .venv ]]; then
-  python3 -m venv .venv
-fi
-# shellcheck disable=SC1091
-source .venv/bin/activate
+flowforge_activate_venv .venv
 
 python -m pip install -q --upgrade pip
 python -m pip install -q -e "$ROOT/packages/flowforge-temporal"
