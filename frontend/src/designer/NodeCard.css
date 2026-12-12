@@ -1,0 +1,129 @@
+.ff-node-card {
+  position: relative;
+  width: 200px;
+  font-family: var(--sans);
+}
+
+.ff-node-card__actions {
+  position: absolute;
+  top: -28px;
+  left: 0;
+  display: none;
+  gap: 4px;
+  z-index: 2;
+}
+
+.ff-node-card:hover .ff-node-card__actions,
+.ff-node-card:focus-within .ff-node-card__actions,
+.ff-node-card--selected .ff-node-card__actions {
+  display: flex;
+}
+
+.ff-node-card__action {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #f0eee9;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 8px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ff-node-card__action:hover {
+  background: #e8e4de;
+  color: var(--ink);
+}
+
+.ff-node-card__action--danger:hover {
+  color: #8a3f5c;
+  border-color: #e0c4ce;
+}
+
+.ff-node-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgb(28 25 22 / 4%);
+}
+
+.ff-node-card--selected .ff-node-card__body {
+  border-color: var(--copper);
+  box-shadow: 0 0 0 1px var(--copper);
+}
+
+.ff-node-card__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ff-node-card__title {
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ff-node-card__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 3px 7px;
+  border-radius: 10px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+.ff-node-card__badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ff-node-card__subtitle {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ff-node-card .react-flow__handle {
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--line);
+  background: #fff;
+}
+
+.ff-node-card .react-flow__handle-top {
+  top: -4px;
+}
+
+.ff-node-card .react-flow__handle-bottom {
+  bottom: -4px;
+}

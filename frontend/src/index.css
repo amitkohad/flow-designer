@@ -13,6 +13,7 @@
   --copper-bright: #d07a38;
   --copper-soft: #f3dfcb;
   --dot: #d5cbbd;
+  --canvas: #fafaf8;
   --display: 'IBM Plex Serif', 'Iowan Old Style', Palatino, Georgia, serif;
   --sans: 'IBM Plex Sans', 'Avenir Next', 'Segoe UI', sans-serif;
   --mono: 'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace;
@@ -43,6 +44,7 @@ body {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
 }
