@@ -18,7 +18,8 @@ app = FastAPI(
     version="0.1.0",
     description=(
         "Platform BFF: Temporal Cloud auth (A2), Flow schema (A3), "
-        "interpreter Workflow start + Search Attributes / Fairness (A4)."
+        "interpreter Workflow start + Search Attributes / Fairness (A4), "
+        "linear IR publish + version-pinned runs (B2)."
     ),
 )
 

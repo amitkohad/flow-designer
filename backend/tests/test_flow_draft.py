@@ -9,12 +9,13 @@ import uuid
 from fastapi.testclient import TestClient
 from sqlalchemy import inspect, text
 
-from app.db import SessionLocal, engine
+from app import db as app_db
 from app.models import FlowVersion
 
 
 def test_migration_creates_flow_and_flow_version_tables(migrated_database: str) -> None:
-    inspector = inspect(engine)
+    app_db.configure_engine(migrated_database)
+    inspector = inspect(app_db.engine)
     assert "flows" in inspector.get_table_names()
     assert "flow_versions" in inspector.get_table_names()
 
@@ -54,10 +55,11 @@ def test_draft_save_reload_round_trips_graph_json(
 
 def test_flow_version_stores_immutable_ir_metadata(migrated_database: str) -> None:
     """Versions table accepts immutable IR rows (publish API is later)."""
+    app_db.configure_engine(migrated_database)
     ir = {"nodes": [{"id": "n1", "type": "End"}], "edges": [], "pinned": True}
     content_hash = hashlib.sha256(json.dumps(ir, sort_keys=True).encode()).hexdigest()
 
-    with SessionLocal() as session:
+    with app_db.SessionLocal() as session:
         # Insert a parent flow via SQL to avoid API coupling.
         flow_id = uuid.uuid4()
         session.execute(

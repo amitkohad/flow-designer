@@ -22,11 +22,19 @@ async def start_flowforge_flow(
     flow_id: str,
     flow_version: str,
     ir: dict[str, Any] | None = None,
+    memo: dict[str, Any] | None = None,
 ) -> WorkflowHandle:
     """
     Start FlowforgeFlow with TenantId/FlowId/FlowVersion SAs and
     fairness_key = tenant_id. Never put secrets in Search Attributes.
+
+    Optional memo pins run metadata (e.g. published version) without SAs PII.
     """
+    pin_memo = {
+        "flow_id": flow_id,
+        "flow_version": flow_version,
+        **(memo or {}),
+    }
     return await client.start_workflow(
         FLOWFORGE_FLOW_NAME,
         ir or {},
@@ -38,4 +46,5 @@ async def start_flowforge_flow(
             flow_version=flow_version,
         ),
         priority=Priority(fairness_key=tenant_id),
+        memo=pin_memo,
     )
