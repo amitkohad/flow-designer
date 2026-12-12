@@ -1,4 +1,4 @@
-"""Flowforge BFF — health, Temporal auth (A2), Flow drafts (A3), start Workflow (A4)."""
+"""Flowforge BFF — health, Temporal, Flow drafts, Flows home (B1), start Workflow."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ app = FastAPI(
     description=(
         "Platform BFF: Temporal Cloud auth (A2), Flow schema (A3), "
         "interpreter Workflow start + Search Attributes / Fairness (A4), "
-        "linear IR publish + version-pinned runs (B2)."
+        "Flows home list/search (B1), linear IR publish + version-pinned runs (B2)."
     ),
 )
 

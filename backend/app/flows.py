@@ -1,13 +1,13 @@
-"""Flow draft CRUD, publish gate (B2), and version-pinned run start."""
+"""Flow draft CRUD, Flows home list/search (B1), publish gate (B2), version-pinned runs."""
 
 from __future__ import annotations
 
 import hashlib
 import json
 import uuid
-from typing import Any
+from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from flowforge_ir import IrValidationError, compile_draft_to_ir
 from flowforge_temporal import (
     TemporalConfigError,
@@ -15,7 +15,7 @@ from flowforge_temporal import (
     load_temporal_config,
 )
 from flowforge_temporal.start import start_flowforge_flow
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
@@ -24,6 +24,7 @@ from app.schemas import (
     DraftGraphUpdate,
     FlowCreate,
     FlowDraftOut,
+    FlowListItem,
     FlowVersionOut,
     PublishBody,
     StartPublishedRunBody,
@@ -31,14 +32,76 @@ from app.schemas import (
 
 router = APIRouter(prefix="/api/flows", tags=["flows"])
 
+EMPTY_DRAFT: dict = {"nodes": [], "edges": [], "meta": {"schema": "flowforge.graph.v0"}}
+
+
+@router.get("", response_model=list[FlowListItem])
+def list_flows(
+    tenant_id: str = Query(min_length=1, max_length=128),
+    q: str | None = Query(default=None, description="Case-insensitive name/description search"),
+    status_filter: Literal["all", "draft", "published"] | None = Query(
+        default="all",
+        alias="status",
+        description="Filter by draft vs published version status",
+    ),
+    db: Session = Depends(get_db),
+) -> list[FlowListItem]:
+    """List flows for a workspace with optional search and status filter."""
+    latest = (
+        db.query(
+            FlowVersion.flow_id.label("flow_id"),
+            func.max(FlowVersion.version).label("latest_version"),
+        )
+        .group_by(FlowVersion.flow_id)
+        .subquery()
+    )
+
+    query = (
+        db.query(
+            Flow,
+            latest.c.latest_version,
+        )
+        .outerjoin(latest, Flow.id == latest.c.flow_id)
+        .filter(Flow.tenant_id == tenant_id)
+    )
+
+    if q:
+        pattern = f"%{q.strip()}%"
+        query = query.filter(
+            or_(Flow.name.ilike(pattern), Flow.description.ilike(pattern))
+        )
+
+    filt = status_filter or "all"
+    if filt == "draft":
+        query = query.filter(latest.c.latest_version.is_(None))
+    elif filt == "published":
+        query = query.filter(latest.c.latest_version.is_not(None))
+
+    rows = query.order_by(Flow.updated_at.desc()).all()
+    items: list[FlowListItem] = []
+    for flow, latest_version in rows:
+        items.append(
+            FlowListItem(
+                id=flow.id,
+                tenant_id=flow.tenant_id,
+                name=flow.name,
+                description=flow.description,
+                status="published" if latest_version is not None else "draft",
+                latest_version=latest_version,
+                updated_at=flow.updated_at,
+            )
+        )
+    return items
+
 
 @router.post("", response_model=FlowDraftOut, status_code=status.HTTP_201_CREATED)
 def create_flow(body: FlowCreate, db: Session = Depends(get_db)) -> Flow:
+    draft = body.draft_graph if body.draft_graph else dict(EMPTY_DRAFT)
     flow = Flow(
         tenant_id=body.tenant_id,
         name=body.name,
         description=body.description,
-        draft_graph=body.draft_graph,
+        draft_graph=draft,
     )
     db.add(flow)
     db.commit()

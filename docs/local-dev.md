@@ -147,7 +147,23 @@ pip install -e ../packages/flowforge-temporal -e ../packages/flowforge-ir -e ".[
 pytest
 ```
 
+## Flows home (B1)
+
+With Postgres migrated and the BFF + SPA running:
+
+1. Open [http://127.0.0.1:5173/flows](http://127.0.0.1:5173/flows) — Acme Ops shell, sidebar, copper **New flow**.
+2. Search/filter listed flows; a row opens the Designer shell at `/flows/:id`.
+3. **New flow** creates an empty editable draft and navigates to the Designer shell.
+
+```bash
+# Frontend critical-path tests
+cd frontend && npm test
+
+# BFF Flows home list/search tests (included in backend pytest)
+cd backend && source .venv/bin/activate && pytest
+```
+
 ## Out of scope / later
 
-- Full Flows home / publish modal UI (Epic H / B1)
+- Full canvas / publish modal UI (Epic H)
 - Split/Merge, Human approval, webhook Run now
