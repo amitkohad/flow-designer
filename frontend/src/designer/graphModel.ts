@@ -1,5 +1,10 @@
 /** Draft graph helpers aligned with B2 IR draft shape (nodes + edges). */
 
+import {
+  catalogItemFor,
+  type InsertableNodeType,
+} from './insertCatalog'
+
 export type DraftPosition = { x: number; y: number }
 
 export type DraftNodeData = {
@@ -105,5 +110,79 @@ export function withDefaultPositions(graph: DraftGraph): DraftGraph {
       y += gap
       return positioned
     }),
+  }
+}
+
+const INSERT_GAP = 120
+
+/**
+ * Splice a catalog node onto an edge: source → new → target.
+ * Missing edge / unknown type → graph unchanged (key failure mode).
+ * Downstream nodes (at/after the original target Y) shift by INSERT_GAP
+ * so the new card does not overlap neighbours on the linear demo layout.
+ */
+export function insertNodeOnEdge(
+  graph: DraftGraph,
+  edgeId: string,
+  nodeType: InsertableNodeType,
+): DraftGraph {
+  const edge = graph.edges.find((e) => e.id === edgeId)
+  const catalog = catalogItemFor(nodeType)
+  if (!edge || !catalog) return graph
+
+  const source = graph.nodes.find((n) => n.id === edge.source)
+  const target = graph.nodes.find((n) => n.id === edge.target)
+  const sourceX = source?.position?.x ?? 280
+  const targetX = target?.position?.x ?? 280
+  const sourceY = source?.position?.y ?? 0
+  const targetY = target?.position?.y ?? sourceY + INSERT_GAP
+
+  const shiftedNodes = graph.nodes.map((node) => {
+    const y = node.position?.y ?? 0
+    if (y < targetY) return node
+    return {
+      ...node,
+      position: {
+        x: node.position?.x ?? sourceX,
+        y: y + INSERT_GAP,
+      },
+    }
+  })
+
+  const newTargetY = targetY + INSERT_GAP
+  const midX = (sourceX + targetX) / 2
+  const midY = (sourceY + newTargetY) / 2
+
+  const newNodeId = newId('n')
+  const newNode: DraftNode = {
+    id: newNodeId,
+    type: catalog.type,
+    position: { x: midX, y: midY },
+    data: {
+      label: catalog.defaultLabel,
+      subtitle: catalog.defaultSubtitle,
+      ...(catalog.defaultData ?? {}),
+    },
+  }
+
+  const upstream: DraftEdge = {
+    id: newId('e'),
+    source: edge.source,
+    target: newNodeId,
+  }
+  const downstream: DraftEdge = {
+    id: newId('e'),
+    source: newNodeId,
+    target: edge.target,
+  }
+
+  return {
+    ...graph,
+    nodes: [...shiftedNodes, newNode],
+    edges: [
+      ...graph.edges.filter((e) => e.id !== edgeId),
+      upstream,
+      downstream,
+    ],
   }
 }

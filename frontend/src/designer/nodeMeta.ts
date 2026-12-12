@@ -1,6 +1,13 @@
 /** Display metadata for IR node types (B2 linear + canvas placeholders). */
 
-export type IrNodeType = 'Manual' | 'HTTP' | 'Wait' | 'End' | 'Split' | 'Merge'
+export type IrNodeType =
+  | 'Manual'
+  | 'HTTP'
+  | 'Wait'
+  | 'End'
+  | 'Split'
+  | 'Merge'
+  | 'HumanApproval'
 
 export type BadgeTone = {
   label: string
@@ -46,6 +53,12 @@ export const NODE_BADGES: Record<string, BadgeTone> = {
     color: '#8a3f5c',
     dot: '#c96b8c',
   },
+  HumanApproval: {
+    label: 'APPROVAL',
+    background: '#f3ebe2',
+    color: '#8a5a2b',
+    dot: '#b5672d',
+  },
 }
 
 export const DEFAULT_SUBTITLES: Record<string, string> = {
@@ -55,6 +68,7 @@ export const DEFAULT_SUBTITLES: Record<string, string> = {
   End: 'Terminal step',
   Split: 'Fan-out parallel branches',
   Merge: 'Join parallel branches',
+  HumanApproval: 'Await human decision',
 }
 
 export function badgeForType(type: string): BadgeTone {

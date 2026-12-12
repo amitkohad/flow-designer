@@ -1,0 +1,31 @@
+.ff-edge-insert {
+  position: absolute;
+  z-index: 4;
+  pointer-events: all;
+}
+
+.ff-edge-insert__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgb(28 25 22 / 6%);
+}
+
+.ff-edge-insert__btn:hover,
+.ff-edge-insert__btn:focus-visible {
+  border-color: var(--copper);
+  color: var(--copper);
+  outline: none;
+}

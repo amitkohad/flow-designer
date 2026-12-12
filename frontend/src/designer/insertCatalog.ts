@@ -1,0 +1,73 @@
+/** Insert Node catalog for edge `+` popover (C2 / US2). */
+
+export type InsertableNodeType =
+  | 'HTTP'
+  | 'HumanApproval'
+  | 'Split'
+  | 'Merge'
+  | 'Wait'
+
+export type InsertCatalogItem = {
+  type: InsertableNodeType
+  title: string
+  description: string
+  /** Short glyph / initial shown in the catalog icon tile */
+  icon: string
+  /** Default card title when spliced onto an edge */
+  defaultLabel: string
+  defaultSubtitle: string
+  /** Optional seed config for draft/IR placeholders */
+  defaultData?: Record<string, unknown>
+}
+
+/** Ordered catalog: HTTP, Human approval, Split, Merge, Wait. */
+export const INSERT_CATALOG: InsertCatalogItem[] = [
+  {
+    type: 'HTTP',
+    title: 'HTTP',
+    description: 'Call an external API via HTTP Activity',
+    icon: 'H',
+    defaultLabel: 'HTTP request',
+    defaultSubtitle: 'Execute HTTP Activity',
+    defaultData: { method: 'GET', url: '' },
+  },
+  {
+    type: 'HumanApproval',
+    title: 'Human approval',
+    description: 'Pause for an assignee decision before continuing',
+    icon: 'A',
+    defaultLabel: 'Approve',
+    defaultSubtitle: 'Await human decision',
+  },
+  {
+    type: 'Split',
+    title: 'Split',
+    description: 'Fan out into parallel PATH branches',
+    icon: 'S',
+    defaultLabel: 'Split',
+    defaultSubtitle: 'Fan-out parallel branches',
+  },
+  {
+    type: 'Merge',
+    title: 'Merge',
+    description: 'Join parallel branches with a join policy',
+    icon: 'M',
+    defaultLabel: 'Merge',
+    defaultSubtitle: 'Join parallel branches',
+  },
+  {
+    type: 'Wait',
+    title: 'Wait',
+    description: 'Delay with a Workflow timer',
+    icon: 'W',
+    defaultLabel: 'Wait',
+    defaultSubtitle: 'Delay with Workflow timer',
+    defaultData: { duration_seconds: 60 },
+  },
+]
+
+export function catalogItemFor(
+  type: InsertableNodeType,
+): InsertCatalogItem | undefined {
+  return INSERT_CATALOG.find((item) => item.type === type)
+}
