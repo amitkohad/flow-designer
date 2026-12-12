@@ -70,35 +70,60 @@
   color: #8a2f2f;
 }
 
+.designer-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 550;
+}
+
+.designer-mode {
+  color: var(--muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
 .canvas-shell {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-height: 0;
   padding: 1rem 1.25rem 1.5rem;
 }
 
-.canvas-grid {
-  min-height: 100%;
+.canvas-host {
+  flex: 1;
+  min-height: 420px;
   border: 1px solid var(--line);
   border-radius: 0.55rem;
-  background-color: #f7f4ef;
-  background-image: radial-gradient(var(--dot) 1px, transparent 1px);
-  background-size: 18px 18px;
-  display: grid;
-  place-content: center;
-  gap: 0.5rem;
-  text-align: center;
-  padding: 2rem;
+  overflow: hidden;
+  background: var(--canvas);
 }
 
 .canvas-empty {
   margin: 0;
+  padding: 2rem;
   color: var(--ink-soft);
   font-weight: 550;
+  text-align: center;
 }
 
 .canvas-meta {
   margin: 0;
   color: var(--muted);
   font-size: 0.9rem;
+}
+
+@media (max-width: 900px) {
+  .designer-mode {
+    display: none;
+  }
 }
 
 .btn-run-now {

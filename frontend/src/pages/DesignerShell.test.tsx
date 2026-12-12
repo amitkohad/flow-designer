@@ -78,3 +78,84 @@ describe('Designer Run now (B3)', () => {
     ).toBeInTheDocument()
   })
 })
+
+const draftWithNodes = {
+  id: '22222222-2222-2222-2222-222222222222',
+  tenant_id: 'acme',
+  name: 'Vendor onboarding',
+  description: null,
+  draft_graph: {
+    nodes: [
+      {
+        id: 'n-manual',
+        type: 'Manual',
+        position: { x: 280, y: 40 },
+        data: { label: 'Manual start', subtitle: 'Trigger from UI or API' },
+      },
+      {
+        id: 'n-http',
+        type: 'HTTP',
+        position: { x: 280, y: 160 },
+        data: {
+          label: 'Lookup vendor',
+          subtitle: 'Execute HTTP Activity',
+          method: 'GET',
+          url: 'https://example.test/vendors',
+        },
+      },
+      {
+        id: 'n-end',
+        type: 'End',
+        position: { x: 280, y: 280 },
+        data: { label: 'Workflow End', subtitle: 'Terminal step' },
+      },
+    ],
+    edges: [
+      { id: 'e1', source: 'n-manual', target: 'n-http' },
+      { id: 'e2', source: 'n-http', target: 'n-end' },
+    ],
+  },
+  latest_version: null,
+}
+
+describe('Designer chrome (C1 US1)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('renders dotted grid and rounded node cards for a flow draft', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.includes('/triggers/webhook') && (!init || init.method === 'GET')) {
+        return new Response('Webhook not configured', { status: 404 })
+      }
+      if (
+        url.endsWith(`/api/flows/${draftWithNodes.id}`) &&
+        (!init || !init.method || init.method === 'GET')
+      ) {
+        return Response.json(draftWithNodes)
+      }
+      return new Response('unexpected', { status: 500 })
+    })
+    vi.stubGlobal('fetch', fetchMock as unknown as typeof fetch)
+
+    render(
+      <MemoryRouter initialEntries={[`/flows/${draftWithNodes.id}`]}>
+        <Routes>
+          <Route path="/flows/:flowId" element={<DesignerShell />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByTestId('designer-shell')).toBeInTheDocument()
+    expect(await screen.findByTestId('flow-canvas')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getAllByTestId('flow-node-card').length).toBeGreaterThanOrEqual(3)
+    })
+    expect(screen.getByText('Manual start')).toBeInTheDocument()
+    expect(screen.getByText('Lookup vendor')).toBeInTheDocument()
+    expect(screen.getByText('TRIGGER')).toBeInTheDocument()
+    expect(document.querySelector('.react-flow__background')).not.toBeNull()
+  })
+})

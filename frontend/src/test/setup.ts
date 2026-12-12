@@ -5,3 +5,21 @@ import { afterEach } from 'vitest'
 afterEach(() => {
   cleanup()
 })
+
+class ResizeObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = ResizeObserverStub
+}
+
+if (typeof globalThis.DOMMatrixReadOnly === 'undefined') {
+  // Minimal stub for @xyflow measurement helpers under jsdom.
+  // @ts-expect-error test polyfill
+  globalThis.DOMMatrixReadOnly = class {
+    m22 = 1
+  }
+}

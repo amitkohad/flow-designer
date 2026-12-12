@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   type FlowDraft,
@@ -9,13 +9,32 @@ import {
   runNow,
   saveDraft,
 } from '../api'
+import { FlowCanvas } from '../designer/FlowCanvas'
+import {
+  withDefaultPositions,
+  type DraftEdge,
+  type DraftGraph,
+  type DraftNode,
+} from '../designer/graphModel'
+import { sampleLinearDraft } from '../designer/sampleDraft'
 import './DesignerShell.css'
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? 'http://127.0.0.1:8000'
 
+function asDraftGraph(raw: FlowDraft['draft_graph'] | undefined): DraftGraph {
+  const nodes = Array.isArray(raw?.nodes) ? (raw.nodes as DraftNode[]) : []
+  const edges = Array.isArray(raw?.edges) ? (raw.edges as DraftEdge[]) : []
+  return {
+    nodes,
+    edges,
+    meta: raw?.meta,
+  }
+}
+
 export function DesignerShell() {
   const { flowId } = useParams<{ flowId: string }>()
   const [flow, setFlow] = useState<FlowDraft | null>(null)
+  const [graph, setGraph] = useState<DraftGraph | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [savedHint, setSavedHint] = useState<string | null>(null)
@@ -31,12 +50,43 @@ export function DesignerShell() {
     }
     let cancelled = false
     setError(null)
+    setGraph(null)
+
+    // Offline chrome demo — no BFF required (C1 walkthrough / local UX check).
+    if (flowId === 'demo') {
+      const demo = sampleLinearDraft('Vendor onboarding')
+      setFlow({
+        id: '00000000-0000-4000-8000-000000000001',
+        tenant_id: 'acme',
+        name: 'Vendor onboarding',
+        description: 'Offline designer chrome demo',
+        draft_graph: {
+          nodes: demo.nodes,
+          edges: demo.edges,
+          meta: demo.meta,
+        },
+        latest_version: null,
+      })
+      setGraph(withDefaultPositions(demo))
+      setWebhook(null)
+      return () => {
+        cancelled = true
+      }
+    }
+
     Promise.all([getFlow(flowId), getWebhookTrigger(flowId)])
       .then(([data, hook]) => {
-        if (!cancelled) {
-          setFlow(data)
-          setWebhook(hook)
+        if (cancelled) {
+          return
         }
+        setFlow(data)
+        setWebhook(hook)
+        const parsed = asDraftGraph(data.draft_graph)
+        setGraph(
+          withDefaultPositions(
+            parsed.nodes.length > 0 ? parsed : sampleLinearDraft(data.name),
+          ),
+        )
       })
       .catch((err: unknown) => {
         if (!cancelled) {
@@ -49,23 +99,24 @@ export function DesignerShell() {
   }, [flowId])
 
   async function onSaveDraft() {
-    if (!flow || !flowId) {
+    if (!flow || !flowId || !graph) {
       return
     }
     setSaving(true)
     setError(null)
     try {
       const nextGraph = {
-        nodes: flow.draft_graph.nodes ?? [],
-        edges: flow.draft_graph.edges ?? [],
+        nodes: graph.nodes,
+        edges: graph.edges,
         meta: {
-          ...(flow.draft_graph.meta ?? {}),
+          ...(graph.meta ?? {}),
           schema: 'flowforge.graph.v0',
           touched_at: new Date().toISOString(),
         },
       }
       const updated = await saveDraft(flowId, nextGraph)
       setFlow(updated)
+      setGraph(withDefaultPositions(asDraftGraph(updated.draft_graph)))
       setSavedHint('Draft saved')
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Save failed')
@@ -88,9 +139,7 @@ export function DesignerShell() {
         inputs = JSON.parse(trimmed) as Record<string, unknown>
       }
       const result = await runNow(flowId, inputs)
-      setRunHint(
-        `Started v${result.flow_version} · ${result.workflow_id}`,
-      )
+      setRunHint(`Started v${result.flow_version} · ${result.workflow_id}`)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Run now failed')
     } finally {
@@ -115,9 +164,11 @@ export function DesignerShell() {
   }
 
   const published = flow?.latest_version != null
+  const nodeCount = useMemo(() => graph?.nodes.length ?? 0, [graph])
+  const edgeCount = useMemo(() => graph?.edges.length ?? 0, [graph])
 
   return (
-    <main className="designer-shell">
+    <main className="designer-shell" data-testid="designer-shell">
       <div className="designer-toolbar">
         <Link to="/flows" className="back-link">
           ← Flows
@@ -125,6 +176,8 @@ export function DesignerShell() {
         <h1 className="designer-title">
           {flow ? flow.name : 'Loading draft…'}
         </h1>
+        <span className="designer-status">Draft</span>
+        <span className="designer-mode">Build mode · dotted grid</span>
         <div className="designer-actions">
           {savedHint ? <span className="save-hint">{savedHint}</span> : null}
           {runHint ? <span className="run-hint">{runHint}</span> : null}
@@ -132,7 +185,7 @@ export function DesignerShell() {
             type="button"
             className="btn-secondary"
             onClick={() => void onSaveDraft()}
-            disabled={!flow || saving}
+            disabled={!flow || !graph || saving}
           >
             {saving ? 'Saving…' : 'Save draft'}
           </button>
@@ -209,18 +262,19 @@ export function DesignerShell() {
       </section>
 
       <section className="canvas-shell" aria-label="Designer canvas">
-        <div className="canvas-grid">
-          <p className="canvas-empty">
-            Editable draft ready. Canvas nodes arrive in later stories.
-          </p>
-          {flow ? (
-            <p className="canvas-meta">
-              {flow.draft_graph.nodes?.length ?? 0} nodes ·{' '}
-              {flow.draft_graph.edges?.length ?? 0} edges
-              {published ? ` · Published v${flow.latest_version}` : ' · Draft'}
-            </p>
-          ) : null}
+        <div className="canvas-host">
+          {graph ? (
+            <FlowCanvas graph={graph} onGraphChange={setGraph} />
+          ) : (
+            <p className="canvas-empty">Loading canvas…</p>
+          )}
         </div>
+        {flow ? (
+          <p className="canvas-meta">
+            {nodeCount} nodes · {edgeCount} edges
+            {published ? ` · Published v${flow.latest_version}` : ' · Draft'}
+          </p>
+        ) : null}
       </section>
     </main>
   )
