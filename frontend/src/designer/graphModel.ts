@@ -1,5 +1,10 @@
 /** Draft graph helpers aligned with B2 IR draft shape (nodes + edges). */
 
+import {
+  catalogItemFor,
+  type InsertableNodeType,
+} from './insertCatalog'
+
 export type DraftPosition = { x: number; y: number }
 
 export type DraftNodeData = {
@@ -105,5 +110,59 @@ export function withDefaultPositions(graph: DraftGraph): DraftGraph {
       y += gap
       return positioned
     }),
+  }
+}
+
+/**
+ * Splice a catalog node onto an edge: source → new → target.
+ * Missing edge / unknown type → graph unchanged (key failure mode).
+ */
+export function insertNodeOnEdge(
+  graph: DraftGraph,
+  edgeId: string,
+  nodeType: InsertableNodeType,
+): DraftGraph {
+  const edge = graph.edges.find((e) => e.id === edgeId)
+  const catalog = catalogItemFor(nodeType)
+  if (!edge || !catalog) return graph
+
+  const source = graph.nodes.find((n) => n.id === edge.source)
+  const target = graph.nodes.find((n) => n.id === edge.target)
+  const midX =
+    ((source?.position?.x ?? 280) + (target?.position?.x ?? 280)) / 2
+  const midY =
+    ((source?.position?.y ?? 0) + (target?.position?.y ?? 120)) / 2
+
+  const newNodeId = newId('n')
+  const newNode: DraftNode = {
+    id: newNodeId,
+    type: catalog.type,
+    position: { x: midX, y: midY },
+    data: {
+      label: catalog.defaultLabel,
+      subtitle: catalog.defaultSubtitle,
+      ...(catalog.defaultData ?? {}),
+    },
+  }
+
+  const upstream: DraftEdge = {
+    id: newId('e'),
+    source: edge.source,
+    target: newNodeId,
+  }
+  const downstream: DraftEdge = {
+    id: newId('e'),
+    source: newNodeId,
+    target: edge.target,
+  }
+
+  return {
+    ...graph,
+    nodes: [...graph.nodes, newNode],
+    edges: [
+      ...graph.edges.filter((e) => e.id !== edgeId),
+      upstream,
+      downstream,
+    ],
   }
 }

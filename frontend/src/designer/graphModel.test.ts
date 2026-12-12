@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { deleteNode, duplicateNode, nodeTitle, type DraftGraph } from './graphModel'
+import {
+  deleteNode,
+  duplicateNode,
+  insertNodeOnEdge,
+  nodeTitle,
+  type DraftGraph,
+} from './graphModel'
 import { sampleLinearDraft } from './sampleDraft'
 
 function base(): DraftGraph {
@@ -30,5 +36,31 @@ describe('graphModel (C1 Dup/Del)', () => {
     expect(next.edges.every((e) => e.source !== 'n-wait' && e.target !== 'n-wait')).toBe(
       true,
     )
+  })
+})
+
+describe('graphModel insertNodeOnEdge (C2 US2)', () => {
+  it('splices HTTP onto an edge between source and target', () => {
+    const graph = base()
+    const next = insertNodeOnEdge(graph, 'e2', 'HTTP')
+    expect(next.nodes).toHaveLength(graph.nodes.length + 1)
+    const inserted = next.nodes.find(
+      (n) => n.type === 'HTTP' && n.id !== 'n-http',
+    )
+    expect(inserted).toBeDefined()
+    expect(nodeTitle(inserted!)).toBe('HTTP request')
+    expect(next.edges.some((e) => e.id === 'e2')).toBe(false)
+    expect(
+      next.edges.some((e) => e.source === 'n-http' && e.target === inserted!.id),
+    ).toBe(true)
+    expect(
+      next.edges.some((e) => e.source === inserted!.id && e.target === 'n-wait'),
+    ).toBe(true)
+  })
+
+  it('leaves the graph unchanged when the edge is missing', () => {
+    const graph = base()
+    const next = insertNodeOnEdge(graph, 'missing-edge', 'HTTP')
+    expect(next).toEqual(graph)
   })
 })

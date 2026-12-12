@@ -7,19 +7,23 @@ import {
   ReactFlowProvider,
   useEdgesState,
   useNodesState,
-  type Edge,
+  type EdgeTypes,
   type NodeTypes,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   deleteNode,
   duplicateNode,
+  insertNodeOnEdge,
   nodeSubtitle,
   nodeTitle,
   withDefaultPositions,
   type DraftGraph,
 } from './graphModel'
+import { InsertableEdge, type InsertableFlowEdge } from './InsertableEdge'
+import { InsertNodePopover } from './InsertNodePopover'
+import type { InsertableNodeType } from './insertCatalog'
 import { defaultSubtitle } from './nodeMeta'
 import { NodeCard, type FlowCardNode } from './NodeCard'
 import './FlowCanvas.css'
@@ -27,6 +31,10 @@ import './FlowCanvas.css'
 const nodeTypes = {
   flowCard: NodeCard,
 } satisfies NodeTypes
+
+const edgeTypes = {
+  insertable: InsertableEdge,
+} satisfies EdgeTypes
 
 type FlowCanvasProps = {
   graph: DraftGraph
@@ -37,7 +45,8 @@ function draftToFlow(
   graph: DraftGraph,
   onDuplicate: (id: string) => void,
   onDelete: (id: string) => void,
-): { nodes: FlowCardNode[]; edges: Edge[] } {
+  onOpenInsert: (edgeId: string, anchor: { x: number; y: number }) => void,
+): { nodes: FlowCardNode[]; edges: InsertableFlowEdge[] } {
   const positioned = withDefaultPositions(graph)
   const nodes: FlowCardNode[] = positioned.nodes.map((node) => ({
     id: node.id,
@@ -51,25 +60,62 @@ function draftToFlow(
       onDelete,
     },
   }))
-  const edges: Edge[] = positioned.edges.map((edge) => ({
+  const edges: InsertableFlowEdge[] = positioned.edges.map((edge) => ({
     id: edge.id,
     source: edge.source,
     target: edge.target,
-    type: 'smoothstep',
+    type: 'insertable',
+    data: { onOpenInsert },
   }))
   return { nodes, edges }
 }
 
 function FlowCanvasInner({ graph, onGraphChange }: FlowCanvasProps) {
-  const handleDuplicate = (id: string) => {
-    onGraphChange(duplicateNode(graph, id))
-  }
-  const handleDelete = (id: string) => {
-    onGraphChange(deleteNode(graph, id))
-  }
+  const [insertEdgeId, setInsertEdgeId] = useState<string | null>(null)
+  const [insertAnchor, setInsertAnchor] = useState<{ x: number; y: number } | null>(
+    null,
+  )
+
+  const handleDuplicate = useCallback(
+    (id: string) => {
+      onGraphChange(duplicateNode(graph, id))
+    },
+    [graph, onGraphChange],
+  )
+
+  const handleDelete = useCallback(
+    (id: string) => {
+      onGraphChange(deleteNode(graph, id))
+    },
+    [graph, onGraphChange],
+  )
+
+  const handleOpenInsert = useCallback(
+    (edgeId: string, anchor: { x: number; y: number }) => {
+      setInsertEdgeId(edgeId)
+      setInsertAnchor(anchor)
+    },
+    [],
+  )
+
+  const handleCloseInsert = useCallback(() => {
+    setInsertEdgeId(null)
+    setInsertAnchor(null)
+  }, [])
+
+  const handleSelectInsert = useCallback(
+    (type: InsertableNodeType) => {
+      if (!insertEdgeId) return
+      onGraphChange(insertNodeOnEdge(graph, insertEdgeId, type))
+      setInsertEdgeId(null)
+      setInsertAnchor(null)
+    },
+    [graph, insertEdgeId, onGraphChange],
+  )
 
   const initial = useMemo(
-    () => draftToFlow(graph, handleDuplicate, handleDelete),
+    () =>
+      draftToFlow(graph, handleDuplicate, handleDelete, handleOpenInsert),
     // Recreate when graph identity/content changes from parent.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [graph],
@@ -79,7 +125,12 @@ function FlowCanvasInner({ graph, onGraphChange }: FlowCanvasProps) {
   const [edges, setEdges, onEdgesChange] = useEdgesState(initial.edges)
 
   useEffect(() => {
-    const next = draftToFlow(graph, handleDuplicate, handleDelete)
+    const next = draftToFlow(
+      graph,
+      handleDuplicate,
+      handleDelete,
+      handleOpenInsert,
+    )
     setNodes(next.nodes)
     setEdges(next.edges)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -97,11 +148,13 @@ function FlowCanvasInner({ graph, onGraphChange }: FlowCanvasProps) {
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
         fitView
         fitViewOptions={{ padding: 0.2 }}
         minZoom={0.35}
         maxZoom={1.75}
         proOptions={{ hideAttribution: true }}
+        onPaneClick={handleCloseInsert}
       >
         <Background
           id="dotted-grid"
@@ -114,6 +167,12 @@ function FlowCanvasInner({ graph, onGraphChange }: FlowCanvasProps) {
         <Controls showInteractive={false} />
         <MiniMap pannable zoomable />
       </ReactFlow>
+      <InsertNodePopover
+        open={insertEdgeId != null}
+        anchor={insertAnchor}
+        onClose={handleCloseInsert}
+        onSelect={handleSelectInsert}
+      />
     </div>
   )
 }
