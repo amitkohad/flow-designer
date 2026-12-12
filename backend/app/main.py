@@ -1,4 +1,4 @@
-"""Flowforge BFF — health, Temporal, Flow drafts, Flows home (B1), start Workflow."""
+"""Flowforge BFF — health, Temporal, Flows home, publish/runs, triggers (B3)."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from flowforge_temporal import (
 )
 
 from app.flows import router as flows_router
+from app.webhooks import router as webhooks_router
 from app.workflows_api import router as workflows_router
 
 app = FastAPI(
@@ -19,7 +20,8 @@ app = FastAPI(
     description=(
         "Platform BFF: Temporal Cloud auth (A2), Flow schema (A3), "
         "interpreter Workflow start + Search Attributes / Fairness (A4), "
-        "Flows home list/search (B1), linear IR publish + version-pinned runs (B2)."
+        "Flows home list/search (B1), linear IR publish + version-pinned runs (B2), "
+        "Run now + webhook triggers (B3)."
     ),
 )
 
@@ -35,6 +37,7 @@ app.add_middleware(
 )
 
 app.include_router(flows_router)
+app.include_router(webhooks_router)
 app.include_router(workflows_router)
 
 

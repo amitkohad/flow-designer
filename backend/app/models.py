@@ -1,11 +1,20 @@
-"""SQLAlchemy models: Flow (draft graph) and immutable FlowVersion."""
+"""SQLAlchemy models: Flow, FlowVersion, WebhookTrigger."""
 
 from __future__ import annotations
 
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -39,6 +48,11 @@ class Flow(Base):
     versions: Mapped[list[FlowVersion]] = relationship(
         back_populates="flow", cascade="all, delete-orphan"
     )
+    webhook_trigger: Mapped[WebhookTrigger | None] = relationship(
+        back_populates="flow",
+        cascade="all, delete-orphan",
+        uselist=False,
+    )
 
 
 class FlowVersion(Base):
@@ -68,3 +82,31 @@ class FlowVersion(Base):
     )
 
     flow: Mapped[Flow] = relationship(back_populates="versions")
+
+
+class WebhookTrigger(Base):
+    """Inbound webhook config pinned to a published flow_version (B3 / US3)."""
+
+    __tablename__ = "webhook_triggers"
+    __table_args__ = (
+        UniqueConstraint("flow_id", name="uq_webhook_triggers_flow_id"),
+        UniqueConstraint("token", name="uq_webhook_triggers_token"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    flow_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("flows.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    flow_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    token: Mapped[str] = mapped_column(String(64), nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    flow: Mapped[Flow] = relationship(back_populates="webhook_trigger")

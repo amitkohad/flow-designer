@@ -25,6 +25,25 @@ export type FlowDraft = {
     edges: unknown[]
     meta?: Record<string, unknown>
   }
+  latest_version: number | null
+}
+
+export type RunStartResult = {
+  status: string
+  workflow_id: string
+  run_id: string | null
+  flow_id: string
+  flow_version: number
+  trigger: string
+}
+
+export type WebhookTrigger = {
+  flow_id: string
+  flow_version: number
+  token: string
+  path: string
+  enabled: boolean
+  created_at: string
 }
 
 async function parseJson<T>(res: Response): Promise<T> {
@@ -80,4 +99,38 @@ export async function saveDraft(
     body: JSON.stringify({ draft_graph }),
   })
   return parseJson<FlowDraft>(res)
+}
+
+export async function runNow(
+  flowId: string,
+  inputs: Record<string, unknown> = {},
+): Promise<RunStartResult> {
+  const res = await fetch(`${API_BASE}/api/flows/${flowId}/run-now`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ inputs }),
+  })
+  return parseJson<RunStartResult>(res)
+}
+
+export async function getWebhookTrigger(
+  flowId: string,
+): Promise<WebhookTrigger | null> {
+  const res = await fetch(`${API_BASE}/api/flows/${flowId}/triggers/webhook`)
+  if (res.status === 404) {
+    return null
+  }
+  return parseJson<WebhookTrigger>(res)
+}
+
+export async function configureWebhook(
+  flowId: string,
+  options: { flow_version?: number; rotate_token?: boolean } = {},
+): Promise<WebhookTrigger> {
+  const res = await fetch(`${API_BASE}/api/flows/${flowId}/triggers/webhook`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(options),
+  })
+  return parseJson<WebhookTrigger>(res)
 }

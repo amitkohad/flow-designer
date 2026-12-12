@@ -163,7 +163,13 @@ cd frontend && npm test
 cd backend && source .venv/bin/activate && pytest
 ```
 
+
+## Triggers (B3)
+
+Published flows support **Run now** from the Designer toolbar (latest `flow_version` + optional JSON inputs). Configure a webhook under the same toolbar; `POST /api/webhooks/{token}` starts a run pinned to that version.
+
 ## Out of scope / later
 
 - Full canvas / publish modal UI (Epic H)
-- Split/Merge, Human approval, webhook Run now
+- Split/Merge, Human approval
+- Schedule triggers (`004`)
