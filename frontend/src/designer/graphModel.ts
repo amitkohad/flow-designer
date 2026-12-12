@@ -4,6 +4,7 @@ import {
   catalogItemFor,
   type InsertableNodeType,
 } from './insertCatalog'
+import { SPLIT_PATH_LABELS } from './pathLabels'
 
 export type DraftPosition = { x: number; y: number }
 
@@ -29,6 +30,8 @@ export type DraftEdge = {
   id: string
   source: string
   target: string
+  /** BranchEdge path pill label (e.g. PATH A) when leaving a Split. */
+  pathLabel?: string
 }
 
 export type DraftGraph = {
@@ -114,12 +117,16 @@ export function withDefaultPositions(graph: DraftGraph): DraftGraph {
 }
 
 const INSERT_GAP = 120
+/** Horizontal spacing between Split PATH A/B/C branch cards. */
+const SPLIT_BRANCH_GAP_X = 220
+/** Vertical room for Split → path pills → branch row before target. */
+const SPLIT_FANOUT_GAP = 260
 
 /**
  * Splice a catalog node onto an edge: source → new → target.
+ * Split inserts fan out into PATH A/B/C branches laid out horizontally.
  * Missing edge / unknown type → graph unchanged (key failure mode).
- * Downstream nodes (at/after the original target Y) shift by INSERT_GAP
- * so the new card does not overlap neighbours on the linear demo layout.
+ * Downstream nodes (at/after the original target Y) shift so cards do not overlap.
  */
 export function insertNodeOnEdge(
   graph: DraftGraph,
@@ -129,6 +136,10 @@ export function insertNodeOnEdge(
   const edge = graph.edges.find((e) => e.id === edgeId)
   const catalog = catalogItemFor(nodeType)
   if (!edge || !catalog) return graph
+
+  if (nodeType === 'Split') {
+    return insertSplitFanOut(graph, edge, catalog.defaultLabel, catalog.defaultSubtitle)
+  }
 
   const source = graph.nodes.find((n) => n.id === edge.source)
   const target = graph.nodes.find((n) => n.id === edge.target)
@@ -169,6 +180,7 @@ export function insertNodeOnEdge(
     id: newId('e'),
     source: edge.source,
     target: newNodeId,
+    pathLabel: edge.pathLabel,
   }
   const downstream: DraftEdge = {
     id: newId('e'),
@@ -183,6 +195,101 @@ export function insertNodeOnEdge(
       ...graph.edges.filter((e) => e.id !== edgeId),
       upstream,
       downstream,
+    ],
+  }
+}
+
+/**
+ * Insert Split with three horizontal PATH A/B/C branches that rejoin the
+ * original edge target (Merge select-mode lands in C4).
+ */
+function insertSplitFanOut(
+  graph: DraftGraph,
+  edge: DraftEdge,
+  splitLabel: string,
+  splitSubtitle: string,
+): DraftGraph {
+  const source = graph.nodes.find((n) => n.id === edge.source)
+  const target = graph.nodes.find((n) => n.id === edge.target)
+  const sourceX = source?.position?.x ?? 280
+  const targetX = target?.position?.x ?? 280
+  const sourceY = source?.position?.y ?? 0
+  const targetY = target?.position?.y ?? sourceY + INSERT_GAP
+
+  const shiftedNodes = graph.nodes.map((node) => {
+    const y = node.position?.y ?? 0
+    if (y < targetY) return node
+    return {
+      ...node,
+      position: {
+        x: node.position?.x ?? sourceX,
+        y: y + SPLIT_FANOUT_GAP,
+      },
+    }
+  })
+
+  const newTargetY = targetY + SPLIT_FANOUT_GAP
+  const midX = (sourceX + targetX) / 2
+  const splitY = sourceY + (newTargetY - sourceY) * 0.28
+  const branchY = sourceY + (newTargetY - sourceY) * 0.62
+  const offsets = [-SPLIT_BRANCH_GAP_X, 0, SPLIT_BRANCH_GAP_X]
+
+  const splitId = newId('n')
+  const splitNode: DraftNode = {
+    id: splitId,
+    type: 'Split',
+    position: { x: midX, y: splitY },
+    data: {
+      label: splitLabel,
+      subtitle: splitSubtitle,
+      paths: [...SPLIT_PATH_LABELS],
+    },
+  }
+
+  const branchNodes: DraftNode[] = SPLIT_PATH_LABELS.map((pathLabel, index) => {
+    const letter = pathLabel.replace('PATH ', '')
+    return {
+      id: newId('n'),
+      type: 'HTTP',
+      position: { x: midX + offsets[index]!, y: branchY },
+      data: {
+        label: `Path ${letter}`,
+        subtitle: `Parallel branch ${letter}`,
+        method: 'GET',
+        url: '',
+        path: pathLabel,
+      },
+    }
+  })
+
+  const upstream: DraftEdge = {
+    id: newId('e'),
+    source: edge.source,
+    target: splitId,
+    pathLabel: edge.pathLabel,
+  }
+
+  const pathEdges: DraftEdge[] = branchNodes.map((branch, index) => ({
+    id: newId('e'),
+    source: splitId,
+    target: branch.id,
+    pathLabel: SPLIT_PATH_LABELS[index],
+  }))
+
+  const rejoinEdges: DraftEdge[] = branchNodes.map((branch) => ({
+    id: newId('e'),
+    source: branch.id,
+    target: edge.target,
+  }))
+
+  return {
+    ...graph,
+    nodes: [...shiftedNodes, splitNode, ...branchNodes],
+    edges: [
+      ...graph.edges.filter((e) => e.id !== edge.id),
+      upstream,
+      ...pathEdges,
+      ...rejoinEdges,
     ],
   }
 }

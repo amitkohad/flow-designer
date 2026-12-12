@@ -65,7 +65,10 @@ function draftToFlow(
     source: edge.source,
     target: edge.target,
     type: 'insertable',
-    data: { onOpenInsert },
+    data: {
+      onOpenInsert,
+      ...(edge.pathLabel ? { pathLabel: edge.pathLabel } : {}),
+    },
   }))
   return { nodes, edges }
 }

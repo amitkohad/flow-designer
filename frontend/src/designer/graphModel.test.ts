@@ -69,3 +69,47 @@ describe('graphModel insertNodeOnEdge (C2 US2)', () => {
     expect(next).toEqual(graph)
   })
 })
+
+describe('graphModel insert Split fan-out (C3 US3)', () => {
+  it('inserts Split with PATH A/B/C pills and horizontal branch layout', () => {
+    const graph = base()
+    const next = insertNodeOnEdge(graph, 'e2', 'Split')
+    const split = next.nodes.find((n) => n.type === 'Split')
+    expect(split).toBeDefined()
+
+    const pathEdges = next.edges.filter(
+      (e) => e.source === split!.id && e.pathLabel,
+    )
+    expect(pathEdges.map((e) => e.pathLabel).sort()).toEqual([
+      'PATH A',
+      'PATH B',
+      'PATH C',
+    ])
+
+    const branchIds = pathEdges.map((e) => e.target)
+    const branches = next.nodes.filter((n) => branchIds.includes(n.id))
+    expect(branches).toHaveLength(3)
+
+    const xs = branches.map((n) => n.position!.x).sort((a, b) => a - b)
+    expect(xs[0]).toBeLessThan(xs[1]!)
+    expect(xs[1]).toBeLessThan(xs[2]!)
+    // Same row → horizontal fan-out.
+    expect(new Set(branches.map((n) => n.position!.y)).size).toBe(1)
+    expect(branches.every((n) => (n.position?.y ?? 0) > (split!.position?.y ?? 0))).toBe(
+      true,
+    )
+
+    // Branches rejoin the original edge target (Merge lands in C4).
+    expect(
+      branches.every((b) =>
+        next.edges.some((e) => e.source === b.id && e.target === 'n-wait'),
+      ),
+    ).toBe(true)
+  })
+
+  it('leaves the graph unchanged when Split targets a missing edge', () => {
+    const graph = base()
+    const next = insertNodeOnEdge(graph, 'missing-edge', 'Split')
+    expect(next).toEqual(graph)
+  })
+})

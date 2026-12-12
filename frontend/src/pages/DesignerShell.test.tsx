@@ -159,3 +159,25 @@ describe('Designer chrome (C1 US1)', () => {
     expect(document.querySelector('.react-flow__background')).not.toBeNull()
   })
 })
+
+describe('Designer Split paths (C3 US3)', () => {
+  it('renders Split and horizontal Path A/B/C branch cards offline', async () => {
+    render(
+      <MemoryRouter initialEntries={['/flows/demo-split']}>
+        <Routes>
+          <Route path="/flows/:flowId" element={<DesignerShell />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByTestId('flow-canvas')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByText('Split')).toBeInTheDocument()
+    })
+    // EdgeLabelRenderer pills need measured RF layout; assert branch cards here.
+    // PATH A/B/C pill rendering is covered in InsertableEdge.test.tsx.
+    expect(screen.getByText('Path A')).toBeInTheDocument()
+    expect(screen.getByText('Path B')).toBeInTheDocument()
+    expect(screen.getByText('Path C')).toBeInTheDocument()
+  })
+})
