@@ -1,4 +1,4 @@
-"""Runnable Worker hello stub — no Temporal Server/Cloud connection (A2)."""
+"""Runnable Worker hello stub — offline identity (no Cloud required)."""
 
 from __future__ import annotations
 
@@ -13,8 +13,9 @@ class WorkerShellInfo:
     version: str = "0.1.0"
     temporal_connected: bool = False
     note: str = (
-        "Interpreter Workflow registration and Temporal Cloud connect are A2/A4. "
-        "This stub only proves the package is importable and runnable."
+        "Offline hello stub. For Temporal Cloud auth wiring run "
+        "`./scripts/check-temporal-worker.sh` (A2). Interpreter Workflow "
+        "registration is A4."
     )
 
 

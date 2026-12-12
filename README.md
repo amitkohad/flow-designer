@@ -7,13 +7,14 @@ Application repo for **Flowforge**: Temporal-backed LCNC platform.
 | `backend/` | FastAPI BFF |
 | `worker/` | Temporal Python SDK Worker package |
 | `frontend/` | React (Vite) SPA |
+| `packages/flowforge-temporal/` | Shared Temporal Cloud config/connect |
 
 Specs: [amitkohad/flow-forge-spec](https://github.com/amitkohad/flow-forge-spec) (`specs/001-workflow-automation`).
 
-## Quick start (no Temporal yet)
+## Quick start
 
 ```bash
-# Terminal 1 — BFF health
+# Terminal 1 — BFF health (no Temporal required)
 ./scripts/start-api.sh
 
 # Terminal 2 — SPA shell
@@ -25,6 +26,8 @@ Specs: [amitkohad/flow-forge-spec](https://github.com/amitkohad/flow-forge-spec)
 
 - Health: http://127.0.0.1:8000/health  
 - SPA: http://127.0.0.1:5173/
+
+Temporal Cloud auth (A2): copy `.env.example` → `.env`, then see [docs/temporal-cloud.md](docs/temporal-cloud.md).
 
 Details: [docs/local-dev.md](docs/local-dev.md).
 

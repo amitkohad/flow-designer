@@ -16,4 +16,4 @@ def test_health() -> None:
 def test_hello() -> None:
     response = client.get("/api/hello")
     assert response.status_code == 200
-    assert response.json()["temporal"] == "not-connected"
+    assert response.json()["temporal"] == "configure-via-env"
