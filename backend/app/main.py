@@ -1,4 +1,4 @@
-"""Flowforge BFF — health shell + Temporal Cloud connect (A2)."""
+"""Flowforge BFF — Temporal Cloud connect (A2) + Flow draft persistence (A3)."""
 
 from __future__ import annotations
 
@@ -10,10 +10,12 @@ from flowforge_temporal import (
     load_temporal_config,
 )
 
+from app.flows import router as flows_router
+
 app = FastAPI(
     title="Flowforge BFF",
     version="0.1.0",
-    description="Platform BFF. Temporal Cloud auth via env (A2).",
+    description="Platform BFF. Temporal Cloud auth (A2); Flow schema (A3).",
 )
 
 app.add_middleware(
@@ -26,6 +28,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(flows_router)
 
 
 @app.get("/health")

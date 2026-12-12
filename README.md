@@ -31,6 +31,8 @@ Temporal Cloud auth (A2): copy `.env.example` → `.env`, then see [docs/tempora
 
 Details: [docs/local-dev.md](docs/local-dev.md).
 
+Postgres Flow schema (after A3): `./scripts/migrate-db.sh` then draft APIs under `/api/flows`.
+
 ## Stack constraints
 
 Temporal Python SDK Workers + FastAPI BFF + React SPA; interpreter Workflow; no Temporal Server fork; secrets never in Search Attributes.
