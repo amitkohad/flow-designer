@@ -16,16 +16,20 @@ import {
   deleteNode,
   displayNodeSubtitle,
   duplicateNode,
+  getMergeJoinPolicy,
+  inboundMergeCount,
   insertNodeOnEdge,
   mergeSelectEligibility,
   nodeTitle,
   routeNodeToMerge,
+  updateMergeJoinPolicy,
   withDefaultPositions,
   type DraftGraph,
 } from './graphModel'
 import { InsertableEdge, type InsertableFlowEdge } from './InsertableEdge'
 import { InsertNodePopover } from './InsertNodePopover'
 import type { InsertableNodeType } from './insertCatalog'
+import { MergeJoinInspector } from './MergeJoinInspector'
 import { defaultSubtitle } from './nodeMeta'
 import { NodeCard, type FlowCardNode } from './NodeCard'
 import { SelectNodesBanner } from './SelectNodesBanner'
@@ -109,6 +113,7 @@ function FlowCanvasInner({ graph, onGraphChange }: FlowCanvasProps) {
     null,
   )
   const [selectMergeId, setSelectMergeId] = useState<string | null>(null)
+  const [inspectedMergeId, setInspectedMergeId] = useState<string | null>(null)
 
   const handleDuplicate = useCallback(
     (id: string) => {
@@ -121,9 +126,10 @@ function FlowCanvasInner({ graph, onGraphChange }: FlowCanvasProps) {
   const handleDelete = useCallback(
     (id: string) => {
       if (selectMergeId) return
+      if (inspectedMergeId === id) setInspectedMergeId(null)
       onGraphChange(deleteNode(graph, id))
     },
-    [graph, onGraphChange, selectMergeId],
+    [graph, onGraphChange, selectMergeId, inspectedMergeId],
   )
 
   const handleOpenInsert = useCallback(
@@ -153,6 +159,7 @@ function FlowCanvasInner({ graph, onGraphChange }: FlowCanvasProps) {
   const handleStartSelectNodes = useCallback((mergeId: string) => {
     setInsertEdgeId(null)
     setInsertAnchor(null)
+    setInspectedMergeId(null)
     setSelectMergeId(mergeId)
   }, [])
 
@@ -207,62 +214,99 @@ function FlowCanvasInner({ graph, onGraphChange }: FlowCanvasProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [graph, selectMergeId])
 
-  // Drop select mode if the Merge was deleted.
+  // Drop select mode / inspector if the Merge was deleted.
   useEffect(() => {
-    if (
-      selectMergeId &&
-      !graph.nodes.some((n) => n.id === selectMergeId && n.type === 'Merge')
-    ) {
+    const mergeStillThere = (id: string | null) =>
+      Boolean(id && graph.nodes.some((n) => n.id === id && n.type === 'Merge'))
+    if (selectMergeId && !mergeStillThere(selectMergeId)) {
       setSelectMergeId(null)
     }
-  }, [graph, selectMergeId])
+    if (inspectedMergeId && !mergeStillThere(inspectedMergeId)) {
+      setInspectedMergeId(null)
+    }
+  }, [graph, selectMergeId, inspectedMergeId])
+
+  const inspectedMerge = useMemo(() => {
+    if (!inspectedMergeId) return null
+    return (
+      graph.nodes.find(
+        (n) => n.id === inspectedMergeId && n.type === 'Merge',
+      ) ?? null
+    )
+  }, [graph, inspectedMergeId])
 
   return (
-    <div
-      className={`ff-flow-canvas${selectMergeId ? ' ff-flow-canvas--selecting' : ''}`}
-      data-testid="flow-canvas"
-      data-select-mode={selectMergeId ? 'true' : 'false'}
-      aria-label="Flow designer canvas"
-    >
-      <SelectNodesBanner
-        open={Boolean(selectMergeId)}
-        onCancel={handleStopSelectNodes}
-      />
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        nodeTypes={nodeTypes}
-        edgeTypes={edgeTypes}
-        fitView
-        fitViewOptions={{ padding: 0.2 }}
-        minZoom={0.35}
-        maxZoom={1.75}
-        proOptions={{ hideAttribution: true }}
-        nodesDraggable={!selectMergeId}
-        nodesConnectable={false}
-        onPaneClick={() => {
-          handleCloseInsert()
-        }}
+    <div className="ff-flow-canvas-layout" data-testid="flow-canvas-layout">
+      <div
+        className={`ff-flow-canvas${selectMergeId ? ' ff-flow-canvas--selecting' : ''}`}
+        data-testid="flow-canvas"
+        data-select-mode={selectMergeId ? 'true' : 'false'}
+        aria-label="Flow designer canvas"
       >
-        <Background
-          id="dotted-grid"
-          variant={BackgroundVariant.Dots}
-          gap={18}
-          size={1.4}
-          color={selectMergeId ? '#5a574f' : '#c9c4bb'}
-          data-testid="dotted-grid"
+        <SelectNodesBanner
+          open={Boolean(selectMergeId)}
+          onCancel={handleStopSelectNodes}
         />
-        <Controls showInteractive={false} />
-        <MiniMap pannable zoomable />
-      </ReactFlow>
-      <InsertNodePopover
-        open={insertEdgeId != null}
-        anchor={insertAnchor}
-        onClose={handleCloseInsert}
-        onSelect={handleSelectInsert}
-      />
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
+          fitView
+          fitViewOptions={{ padding: 0.2 }}
+          minZoom={0.35}
+          maxZoom={1.75}
+          proOptions={{ hideAttribution: true }}
+          nodesDraggable={!selectMergeId}
+          nodesConnectable={false}
+          onNodeClick={(_event, node) => {
+            if (selectMergeId) return
+            const draftNode = graph.nodes.find((n) => n.id === node.id)
+            if (draftNode?.type === 'Merge') {
+              setInspectedMergeId(node.id)
+            } else {
+              setInspectedMergeId(null)
+            }
+          }}
+          onPaneClick={() => {
+            handleCloseInsert()
+            if (!selectMergeId) setInspectedMergeId(null)
+          }}
+        >
+          <Background
+            id="dotted-grid"
+            variant={BackgroundVariant.Dots}
+            gap={18}
+            size={1.4}
+            color={selectMergeId ? '#5a574f' : '#c9c4bb'}
+            data-testid="dotted-grid"
+          />
+          <Controls showInteractive={false} />
+          <MiniMap pannable zoomable />
+        </ReactFlow>
+        <InsertNodePopover
+          open={insertEdgeId != null}
+          anchor={insertAnchor}
+          onClose={handleCloseInsert}
+          onSelect={handleSelectInsert}
+        />
+      </div>
+      {inspectedMerge && !selectMergeId ? (
+        <MergeJoinInspector
+          mergeId={inspectedMerge.id}
+          title={nodeTitle(inspectedMerge)}
+          inboundCount={inboundMergeCount(graph, inspectedMerge.id)}
+          policy={getMergeJoinPolicy(inspectedMerge)}
+          onChange={(next) =>
+            onGraphChange(
+              updateMergeJoinPolicy(graph, inspectedMerge.id, next),
+            )
+          }
+          onClose={() => setInspectedMergeId(null)}
+        />
+      ) : null}
     </div>
   )
 }

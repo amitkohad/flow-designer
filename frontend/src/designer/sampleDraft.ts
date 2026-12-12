@@ -1,4 +1,8 @@
-import { insertNodeOnEdge, type DraftGraph } from './graphModel'
+import {
+  insertNodeOnEdge,
+  routeNodeToMerge,
+  type DraftGraph,
+} from './graphModel'
 
 /** Linear Manual → HTTP → Wait → End draft for Designer chrome demos / offline. */
 export function sampleLinearDraft(name = 'Vendor onboarding'): DraftGraph {
@@ -213,5 +217,22 @@ export function sampleMergeSelectDraft(
       { id: 'e-merge-appr', source: 'n-merge', target: 'n-approve' },
       { id: 'e-appr-end', source: 'n-approve', target: 'n-end' },
     ],
+  }
+}
+
+/**
+ * Offline C5 demo: all three Split paths already routed into Merge
+ * so the join-policy inspector shows M=3.
+ */
+export function sampleJoinPolicyDraft(name = 'Vendor onboarding'): DraftGraph {
+  const base = sampleMergeSelectDraft(name)
+  let graph = routeNodeToMerge(base, 'n-merge', 'n-sanctions')
+  graph = routeNodeToMerge(graph, 'n-merge', 'n-enrich')
+  return {
+    ...graph,
+    meta: {
+      ...(graph.meta ?? {}),
+      demo: 'join-policy',
+    },
   }
 }

@@ -17,6 +17,7 @@ import {
   type DraftNode,
 } from '../designer/graphModel'
 import {
+  sampleJoinPolicyDraft,
   sampleLinearDraft,
   sampleMergeSelectDraft,
   sampleSplitDraft,
@@ -60,24 +61,29 @@ export function DesignerShell() {
     if (
       flowId === 'demo' ||
       flowId === 'demo-split' ||
-      flowId === 'demo-merge'
+      flowId === 'demo-merge' ||
+      flowId === 'demo-join'
     ) {
       const demo =
-        flowId === 'demo-merge'
-          ? sampleMergeSelectDraft('Vendor onboarding')
-          : flowId === 'demo-split'
-            ? sampleSplitDraft('Vendor onboarding')
-            : sampleLinearDraft('Vendor onboarding')
+        flowId === 'demo-join'
+          ? sampleJoinPolicyDraft('Vendor onboarding')
+          : flowId === 'demo-merge'
+            ? sampleMergeSelectDraft('Vendor onboarding')
+            : flowId === 'demo-split'
+              ? sampleSplitDraft('Vendor onboarding')
+              : sampleLinearDraft('Vendor onboarding')
       setFlow({
         id: '00000000-0000-4000-8000-000000000001',
         tenant_id: 'acme',
         name: 'Vendor onboarding',
         description:
-          flowId === 'demo-merge'
-            ? 'Offline Merge SELECT NODES demo'
-            : flowId === 'demo-split'
-              ? 'Offline Split PATH A/B/C demo'
-              : 'Offline designer chrome demo',
+          flowId === 'demo-join'
+            ? 'Offline Merge join policy inspector demo'
+            : flowId === 'demo-merge'
+              ? 'Offline Merge SELECT NODES demo'
+              : flowId === 'demo-split'
+                ? 'Offline Split PATH A/B/C demo'
+                : 'Offline designer chrome demo',
         draft_graph: {
           nodes: demo.nodes,
           edges: demo.edges,

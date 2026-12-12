@@ -2,17 +2,14 @@
 
 from __future__ import annotations
 
-import pytest
-
 from flowforge_ir import (
     DEFAULT_SPLIT_PATH_LABELS,
-    IrValidationError,
     compile_draft_to_ir,
     serialize_canvas_draft,
 )
 
 
-def _split_draft() -> dict:
+def _split_merge_draft() -> dict:
     return {
         "nodes": [
             {"id": "n-manual", "type": "Manual", "data": {"label": "Start"}},
@@ -23,18 +20,29 @@ def _split_draft() -> dict:
             },
             {
                 "id": "n-a",
-                "type": "HTTP",
-                "data": {"method": "GET", "url": "https://a.example/check"},
+                "type": "Wait",
+                "data": {"duration_seconds": 0.01},
             },
             {
                 "id": "n-b",
-                "type": "HTTP",
-                "data": {"method": "GET", "url": "https://b.example/check"},
+                "type": "Wait",
+                "data": {"duration_seconds": 0.01},
             },
             {
                 "id": "n-c",
-                "type": "HTTP",
-                "data": {"method": "GET", "url": "https://c.example/check"},
+                "type": "Wait",
+                "data": {"duration_seconds": 0.01},
+            },
+            {
+                "id": "n-merge",
+                "type": "Merge",
+                "data": {
+                    "join_policy": {
+                        "mode": "wait_all",
+                        "fail_fast": False,
+                        "ignore_failures": False,
+                    }
+                },
             },
             {"id": "n-end", "type": "End"},
         ],
@@ -58,15 +66,16 @@ def _split_draft() -> dict:
                 "target": "n-c",
                 "data": {"pathLabel": "PATH C"},
             },
-            {"id": "e-ra", "source": "n-a", "target": "n-end"},
-            {"id": "e-rb", "source": "n-b", "target": "n-end"},
-            {"id": "e-rc", "source": "n-c", "target": "n-end"},
+            {"id": "e-ra", "source": "n-a", "target": "n-merge"},
+            {"id": "e-rb", "source": "n-b", "target": "n-merge"},
+            {"id": "e-rc", "source": "n-c", "target": "n-merge"},
+            {"id": "e-me", "source": "n-merge", "target": "n-end"},
         ],
     }
 
 
 def test_serialize_split_preserves_path_abc_branch_edges() -> None:
-    ir = serialize_canvas_draft(_split_draft())
+    ir = serialize_canvas_draft(_split_merge_draft())
     split = next(n for n in ir["nodes"] if n["type"] == "Split")
     assert split["config"]["paths"] == list(DEFAULT_SPLIT_PATH_LABELS)
 
@@ -80,7 +89,8 @@ def test_serialize_split_preserves_path_abc_branch_edges() -> None:
     ]
 
 
-def test_linear_compile_rejects_split_with_actionable_error() -> None:
-    with pytest.raises(IrValidationError) as exc:
-        compile_draft_to_ir(_split_draft())
-    assert any("Split/Merge" in e and "C5" in e for e in exc.value.errors)
+def test_compile_split_merge_publishes_with_join_policy() -> None:
+    ir = compile_draft_to_ir(_split_merge_draft())
+    merge = next(n for n in ir["nodes"] if n["type"] == "Merge")
+    assert merge["config"]["join_policy"]["mode"] == "wait_all"
+    assert ir["entry"] == "n-manual"

@@ -4,7 +4,10 @@ import {
   catalogItemFor,
   type InsertableNodeType,
 } from './insertCatalog'
+import { DEFAULT_JOIN_POLICY, normalizeJoinPolicy, type JoinPolicy } from './joinPolicy'
 import { SPLIT_PATH_LABELS } from './pathLabels'
+
+export type { JoinPolicy }
 
 export type DraftPosition = { x: number; y: number }
 
@@ -54,6 +57,35 @@ export function mergeBranchesSubtitle(inboundCount: number): string {
 
 export function inboundMergeCount(graph: DraftGraph, mergeId: string): number {
   return graph.edges.filter((e) => e.target === mergeId).length
+}
+
+/** Read JoinPolicy from a Merge node's data/config. */
+export function getMergeJoinPolicy(node: DraftNode): JoinPolicy {
+  const data = node.data ?? node.config ?? {}
+  return normalizeJoinPolicy(data.join_policy ?? data.joinPolicy)
+}
+
+/** Persist JoinPolicy onto a Merge node (immutable graph update). */
+export function updateMergeJoinPolicy(
+  graph: DraftGraph,
+  mergeId: string,
+  policy: JoinPolicy,
+): DraftGraph {
+  const merge = graph.nodes.find((n) => n.id === mergeId && n.type === 'Merge')
+  if (!merge) return graph
+  return {
+    ...graph,
+    nodes: graph.nodes.map((node) => {
+      if (node.id !== mergeId) return node
+      return {
+        ...node,
+        data: {
+          ...(node.data ?? {}),
+          join_policy: normalizeJoinPolicy(policy),
+        },
+      }
+    }),
+  }
 }
 
 export function nodeSubtitle(node: DraftNode, fallback: string): string {
@@ -198,18 +230,7 @@ export function insertNodeOnEdge(
         ? mergeBranchesSubtitle(1)
         : catalog.defaultSubtitle,
       ...(catalog.defaultData ?? {}),
-      ...(isMerge
-        ? {
-            join_policy: {
-              mode: 'wait_all',
-              n_of_m: null,
-              fail_fast: false,
-              ignore_failures: false,
-              per_branch_timeout_seconds: null,
-              overall_timeout_seconds: null,
-            },
-          }
-        : {}),
+      ...(isMerge ? { join_policy: { ...DEFAULT_JOIN_POLICY } } : {}),
     },
   }
 
