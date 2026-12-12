@@ -1,4 +1,4 @@
-import type { DraftGraph } from './graphModel'
+import { insertNodeOnEdge, type DraftGraph } from './graphModel'
 
 /** Linear Manual → HTTP → Wait → End draft for Designer chrome demos / offline. */
 export function sampleLinearDraft(name = 'Vendor onboarding'): DraftGraph {
@@ -55,4 +55,9 @@ export function sampleLinearDraft(name = 'Vendor onboarding'): DraftGraph {
       { id: 'e3', source: 'n-wait', target: 'n-end' },
     ],
   }
+}
+
+/** Offline C3 demo: linear draft with Split + PATH A/B/C fan-out inserted. */
+export function sampleSplitDraft(name = 'Vendor onboarding'): DraftGraph {
+  return insertNodeOnEdge(sampleLinearDraft(name), 'e2', 'Split')
 }

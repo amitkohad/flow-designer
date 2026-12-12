@@ -1,26 +1,77 @@
-"""Compile designer draft graphs into immutable linear IR."""
+"""Compile designer draft graphs into immutable IR (linear publish + canvas)."""
 
 from __future__ import annotations
 
 from typing import Any
 
 from flowforge_ir.schema import (
+    CANVAS_NODE_TYPES,
+    DEFAULT_JOIN_POLICY,
+    DEFAULT_SPLIT_PATH_LABELS,
     IR_SCHEMA_VERSION,
     NODE_TYPE_ALIASES,
     NODE_TYPE_END,
     NODE_TYPE_HTTP,
+    NODE_TYPE_HUMAN_APPROVAL,
     NODE_TYPE_MANUAL,
+    NODE_TYPE_MERGE,
+    NODE_TYPE_SPLIT,
     NODE_TYPE_WAIT,
 )
 from flowforge_ir.validate import IrValidationError, assert_valid_linear_graph
 
 
+def serialize_canvas_draft(draft: dict[str, Any]) -> dict[str, Any]:
+    """
+    Normalize a designer draft including Split/Merge BranchEdges.
+
+    Does not enforce linear publish rules — use compile_draft_to_ir for that.
+    """
+    nodes, edges, entry = _normalize_draft(draft, allow_canvas=True)
+    return {
+        "schema": IR_SCHEMA_VERSION,
+        "entry": entry,
+        "nodes": nodes,
+        "edges": edges,
+    }
+
+
 def compile_draft_to_ir(draft: dict[str, Any]) -> dict[str, Any]:
     """
-    Normalize a draft graph into published IR and validate linearity.
+    Normalize a draft graph into published linear IR and validate.
 
     Raises IrValidationError with actionable messages on failure.
+    Split/Merge drafts are rejected until join-policy publish (C5).
     """
+    # Parse canvas types so Split/Merge get an actionable C5 message
+    # instead of a generic "unsupported type" error.
+    nodes, edges, entry = _normalize_draft(draft, allow_canvas=True)
+    branching = [
+        n["id"]
+        for n in nodes
+        if n["type"] in {NODE_TYPE_SPLIT, NODE_TYPE_MERGE}
+    ]
+    if branching:
+        raise IrValidationError(
+            [
+                "Split/Merge graphs cannot publish via linear IR yet "
+                f"(found {', '.join(branching)}); join-policy publish lands in C5"
+            ]
+        )
+
+    ir: dict[str, Any] = {
+        "schema": IR_SCHEMA_VERSION,
+        "entry": entry,
+        "nodes": nodes,
+        "edges": edges,
+    }
+    assert_valid_linear_graph(ir)
+    return ir
+
+
+def _normalize_draft(
+    draft: dict[str, Any], *, allow_canvas: bool
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], str | None]:
     if not isinstance(draft, dict):
         raise IrValidationError(["draft graph must be an object"])
 
@@ -36,7 +87,7 @@ def compile_draft_to_ir(draft: dict[str, Any]) -> dict[str, Any]:
         node_id = node.get("id")
         if not isinstance(node_id, str) or not node_id.strip():
             raise IrValidationError([f"nodes[{index}] requires a non-empty string id"])
-        node_type = _normalize_type(node.get("type"), node_id)
+        node_type = _normalize_type(node.get("type"), node_id, allow_canvas=allow_canvas)
         config = _normalize_config(node, node_type)
         nodes.append({"id": node_id, "type": node_type, "config": config})
 
@@ -53,38 +104,63 @@ def compile_draft_to_ir(draft: dict[str, Any]) -> dict[str, Any]:
         edge_id = edge.get("id")
         if not isinstance(edge_id, str) or not edge_id.strip():
             edge_id = f"e-{source}-{target}"
-        edges.append({"id": edge_id, "source": source, "target": target})
+        serialized: dict[str, Any] = {
+            "id": edge_id,
+            "source": source,
+            "target": target,
+        }
+        path_label = _edge_path_label(edge)
+        if path_label is not None:
+            serialized["path_label"] = path_label
+        edges.append(serialized)
 
     manuals = [n for n in nodes if n["type"] == NODE_TYPE_MANUAL]
     entry = manuals[0]["id"] if len(manuals) == 1 else None
-    ir: dict[str, Any] = {
-        "schema": IR_SCHEMA_VERSION,
-        "entry": entry,
-        "nodes": nodes,
-        "edges": edges,
-    }
-    assert_valid_linear_graph(ir)
-    return ir
+    return nodes, edges, entry
 
 
-def _normalize_type(raw: Any, node_id: str) -> str:
+def _edge_path_label(edge: dict[str, Any]) -> str | None:
+    raw = edge.get("path_label", edge.get("pathLabel"))
+    if isinstance(raw, str) and raw.strip():
+        return raw.strip()
+    data = edge.get("data")
+    if isinstance(data, dict):
+        nested = data.get("path_label", data.get("pathLabel"))
+        if isinstance(nested, str) and nested.strip():
+            return nested.strip()
+    return None
+
+
+def _normalize_type(raw: Any, node_id: str, *, allow_canvas: bool) -> str:
     if not isinstance(raw, str) or not raw.strip():
         raise IrValidationError([f"node '{node_id}' requires a type"])
     key = raw.strip()
     alias = NODE_TYPE_ALIASES.get(key.lower().replace(" ", "").replace("-", "_"))
     if alias:
+        if not allow_canvas and alias not in {
+            NODE_TYPE_MANUAL,
+            NODE_TYPE_HTTP,
+            NODE_TYPE_WAIT,
+            NODE_TYPE_END,
+        }:
+            raise IrValidationError(
+                [f"node '{node_id}' has unsupported type {raw!r} for linear IR"]
+            )
         return alias
-    # Preserve canonical casing when already correct.
-    for canonical in (
+    allowed = CANVAS_NODE_TYPES if allow_canvas else {
         NODE_TYPE_MANUAL,
         NODE_TYPE_HTTP,
         NODE_TYPE_WAIT,
         NODE_TYPE_END,
-    ):
+    }
+    for canonical in sorted(allowed):
         if key.lower() == canonical.lower():
             return canonical
     raise IrValidationError(
-        [f"node '{node_id}' has unsupported type {raw!r} for linear IR"]
+        [
+            f"node '{node_id}' has unsupported type {raw!r} for "
+            f"{'canvas' if allow_canvas else 'linear'} IR"
+        ]
     )
 
 
@@ -118,6 +194,22 @@ def _normalize_config(node: dict[str, Any], node_type: str) -> dict[str, Any]:
         return {"duration_seconds": duration_seconds}
 
     if node_type == NODE_TYPE_MANUAL:
+        label = raw.get("label")
+        return {"label": str(label)} if label is not None else {}
+
+    if node_type == NODE_TYPE_SPLIT:
+        paths = raw.get("paths")
+        if isinstance(paths, list) and all(isinstance(p, str) for p in paths):
+            return {"paths": [str(p) for p in paths]}
+        return {"paths": list(DEFAULT_SPLIT_PATH_LABELS)}
+
+    if node_type == NODE_TYPE_MERGE:
+        join = raw.get("join_policy", raw.get("joinPolicy"))
+        if isinstance(join, dict):
+            return {"join_policy": {**DEFAULT_JOIN_POLICY, **join}}
+        return {"join_policy": dict(DEFAULT_JOIN_POLICY)}
+
+    if node_type == NODE_TYPE_HUMAN_APPROVAL:
         label = raw.get("label")
         return {"label": str(label)} if label is not None else {}
 

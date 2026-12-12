@@ -2,6 +2,34 @@
   position: absolute;
   z-index: 4;
   pointer-events: all;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.ff-edge-insert--path {
+  gap: 8px;
+}
+
+.ff-edge-path-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #f7f5f1;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgb(28 25 22 / 5%);
+  pointer-events: none;
+  user-select: none;
 }
 
 .ff-edge-insert__btn {
