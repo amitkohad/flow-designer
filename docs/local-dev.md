@@ -38,6 +38,35 @@ Copy `.env.example` → `.env`, fill Cloud credentials, then see [temporal-cloud
 
 Missing credentials produce a clear config error (HTTP 503 / non-zero exit) — no silent fallback.
 
+## Postgres (A3 — Flow / FlowVersion)
+
+Requires a local Postgres database. Defaults:
+
+```text
+DATABASE_URL=postgresql+psycopg://flowforge:flowforge@127.0.0.1:5432/flowforge
+```
+
+Create DB/user once, then migrate:
+
+```bash
+# as postgres superuser
+createuser flowforge -P   # password: flowforge
+createdb -O flowforge flowforge
+createdb -O flowforge flowforge_test
+
+./scripts/migrate-db.sh
+```
+
+Draft round-trip (BFF must be running after migrate):
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/api/flows \
+  -H 'content-type: application/json' \
+  -d '{"tenant_id":"acme","name":"Demo","draft_graph":{"nodes":[],"edges":[]}}'
+
+# PUT /api/flows/{id}/draft with a graph body, then GET /api/flows/{id}
+```
+
 ## Tests (critical paths)
 
 ```bash
@@ -50,11 +79,11 @@ pip install -e .
 pip install pytest pytest-asyncio
 pytest
 
-# BFF health
+# BFF health + Flow draft AC
 cd backend && source .venv/bin/activate && pytest
 ```
 
 ## Later stories
 
-- Postgres Flow schema (A3)
 - Interpreter Workflow + Search Attributes / Fairness (A4)
+- Full Flows home / publish UI (later stories)

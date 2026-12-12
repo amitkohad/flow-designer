@@ -8,6 +8,10 @@ dependencies = [
   "uvicorn[standard]>=0.32.0",
   # Install shared package first: pip install -e ../packages/flowforge-temporal
   # (start-api.sh / check scripts do this automatically.)
+  "sqlalchemy>=2.0.36",
+  "psycopg[binary]>=3.2.0",
+  "alembic>=1.14.0",
+  "pydantic>=2.9.0",
 ]
 
 [project.optional-dependencies]
@@ -24,3 +28,6 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
