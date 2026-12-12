@@ -1,10 +1,10 @@
-"""Pydantic request/response models for Flow drafts, publish, and runs."""
+"""Pydantic request/response models for Flows home, drafts, publish, and runs."""
 
 from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -26,6 +26,20 @@ class FlowDraftOut(BaseModel):
     name: str
     description: str | None
     draft_graph: dict[str, Any]
+
+    model_config = {"from_attributes": True}
+
+
+class FlowListItem(BaseModel):
+    """Flows home row: identity + versioned status for list/search."""
+
+    id: uuid.UUID
+    tenant_id: str
+    name: str
+    description: str | None
+    status: Literal["draft", "published"]
+    latest_version: int | None
+    updated_at: datetime
 
     model_config = {"from_attributes": True}
 

@@ -1,23 +1,27 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:wght@600;700&display=swap');
+
 :root {
-  --ink: #102a2a;
-  --ink-soft: #1f4a4a;
-  --muted: #4d6363;
-  --line: #c5d4d1;
-  --code-bg: #e4eeeb;
-  --bg-top: #e8f2ef;
-  --bg-bottom: #f7faf8;
-  --display: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua',
-    Georgia, serif;
-  --sans: 'Avenir Next', 'Segoe UI', Candara, Calibri, sans-serif;
+  --ink: #1c1916;
+  --ink-soft: #3a342e;
+  --muted: #6b635b;
+  --line: #e2d8cc;
+  --surface: #f6f1ea;
+  --charcoal: #141210;
+  --sidebar-text: #f4ebe3;
+  --sidebar-muted: #a89b8f;
+  --copper: #b5672d;
+  --copper-bright: #d07a38;
+  --copper-soft: #f3dfcb;
+  --dot: #d5cbbd;
+  --display: 'IBM Plex Serif', 'Iowan Old Style', Palatino, Georgia, serif;
+  --sans: 'IBM Plex Sans', 'Avenir Next', 'Segoe UI', sans-serif;
   --mono: 'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace;
 
   font-family: var(--sans);
-  font-size: 18px;
-  line-height: 1.5;
+  font-size: 16px;
+  line-height: 1.45;
   color: var(--ink);
-  background:
-    radial-gradient(ellipse 80% 50% at 10% -10%, #b8d9d0 0%, transparent 55%),
-    linear-gradient(165deg, var(--bg-top), var(--bg-bottom));
+  background: var(--surface);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -35,4 +39,10 @@ body {
 
 #root {
   min-height: 100svh;
+}
+
+button,
+input,
+select {
+  font: inherit;
 }
