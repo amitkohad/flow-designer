@@ -60,10 +60,11 @@ export function DesignerShell() {
     if (
       flowId === 'demo' ||
       flowId === 'demo-split' ||
-      flowId === 'demo-merge'
+      flowId === 'demo-merge' ||
+      flowId === 'demo-join'
     ) {
       const demo =
-        flowId === 'demo-merge'
+        flowId === 'demo-merge' || flowId === 'demo-join'
           ? sampleMergeSelectDraft('Vendor onboarding')
           : flowId === 'demo-split'
             ? sampleSplitDraft('Vendor onboarding')
@@ -73,11 +74,13 @@ export function DesignerShell() {
         tenant_id: 'acme',
         name: 'Vendor onboarding',
         description:
-          flowId === 'demo-merge'
-            ? 'Offline Merge SELECT NODES demo'
-            : flowId === 'demo-split'
-              ? 'Offline Split PATH A/B/C demo'
-              : 'Offline designer chrome demo',
+          flowId === 'demo-join'
+            ? 'Offline Merge join policy inspector demo'
+            : flowId === 'demo-merge'
+              ? 'Offline Merge SELECT NODES demo'
+              : flowId === 'demo-split'
+                ? 'Offline Split PATH A/B/C demo'
+                : 'Offline designer chrome demo',
         draft_graph: {
           nodes: demo.nodes,
           edges: demo.edges,

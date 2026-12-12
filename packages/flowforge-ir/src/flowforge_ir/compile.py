@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from flowforge_ir.join_policy import normalize_join_policy
 from flowforge_ir.schema import (
     CANVAS_NODE_TYPES,
-    DEFAULT_JOIN_POLICY,
     DEFAULT_SPLIT_PATH_LABELS,
     IR_SCHEMA_VERSION,
     NODE_TYPE_ALIASES,
@@ -18,7 +18,11 @@ from flowforge_ir.schema import (
     NODE_TYPE_SPLIT,
     NODE_TYPE_WAIT,
 )
-from flowforge_ir.validate import IrValidationError, assert_valid_linear_graph
+from flowforge_ir.validate import (
+    IrValidationError,
+    assert_valid_canvas_graph,
+    assert_valid_linear_graph,
+)
 
 
 def serialize_canvas_draft(draft: dict[str, Any]) -> dict[str, Any]:
@@ -38,34 +42,25 @@ def serialize_canvas_draft(draft: dict[str, Any]) -> dict[str, Any]:
 
 def compile_draft_to_ir(draft: dict[str, Any]) -> dict[str, Any]:
     """
-    Normalize a draft graph into published linear IR and validate.
+    Normalize a draft graph into published IR and validate.
 
-    Raises IrValidationError with actionable messages on failure.
-    Split/Merge drafts are rejected until join-policy publish (C5).
+    Linear graphs use linear rules; Split/Merge graphs use canvas + JoinPolicy
+    validation (zero inbound / N>M blocked with actionable errors).
     """
-    # Parse canvas types so Split/Merge get an actionable C5 message
-    # instead of a generic "unsupported type" error.
     nodes, edges, entry = _normalize_draft(draft, allow_canvas=True)
-    branching = [
-        n["id"]
-        for n in nodes
-        if n["type"] in {NODE_TYPE_SPLIT, NODE_TYPE_MERGE}
-    ]
-    if branching:
-        raise IrValidationError(
-            [
-                "Split/Merge graphs cannot publish via linear IR yet "
-                f"(found {', '.join(branching)}); join-policy publish lands in C5"
-            ]
-        )
-
     ir: dict[str, Any] = {
         "schema": IR_SCHEMA_VERSION,
         "entry": entry,
         "nodes": nodes,
         "edges": edges,
     }
-    assert_valid_linear_graph(ir)
+    branching = any(
+        n["type"] in {NODE_TYPE_SPLIT, NODE_TYPE_MERGE} for n in nodes
+    )
+    if branching:
+        assert_valid_canvas_graph(ir)
+    else:
+        assert_valid_linear_graph(ir)
     return ir
 
 
@@ -205,9 +200,7 @@ def _normalize_config(node: dict[str, Any], node_type: str) -> dict[str, Any]:
 
     if node_type == NODE_TYPE_MERGE:
         join = raw.get("join_policy", raw.get("joinPolicy"))
-        if isinstance(join, dict):
-            return {"join_policy": {**DEFAULT_JOIN_POLICY, **join}}
-        return {"join_policy": dict(DEFAULT_JOIN_POLICY)}
+        return {"join_policy": normalize_join_policy(join)}
 
     if node_type == NODE_TYPE_HUMAN_APPROVAL:
         label = raw.get("label")
