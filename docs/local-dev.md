@@ -72,7 +72,7 @@ curl -s -X POST http://127.0.0.1:8000/api/flows \
 With Temporal credentials configured:
 
 ```bash
-# Terminal 1 — Worker (registers FlowforgeFlow + noop Activity)
+# Terminal 1 — Worker (registers FlowforgeFlow + Activities)
 ./scripts/start-worker.sh
 
 # Terminal 2 — BFF, then start a run (Fairness key = tenant; SAs set)
@@ -89,20 +89,65 @@ curl -s -X POST http://127.0.0.1:8000/api/workflows/start \
 Search Attributes on start: `TenantId`, `FlowId`, `FlowVersion` (keywords only — never secrets).  
 Fairness: `priority.fairness_key = tenant_id`.
 
+## Linear IR publish + pinned run (B2)
+
+Draft a Manual → HTTP → End graph, publish (validation gate), then start a run pinned to that version:
+
+```bash
+FLOW_ID=$(curl -s -X POST http://127.0.0.1:8000/api/flows \
+  -H 'content-type: application/json' \
+  -d '{
+    "tenant_id":"acme",
+    "name":"B2 demo",
+    "draft_graph":{
+      "nodes":[
+        {"id":"n1","type":"Manual","data":{"label":"Start"}},
+        {"id":"n2","type":"HTTP","data":{"method":"GET","url":"https://example.com"}},
+        {"id":"n3","type":"End"}
+      ],
+      "edges":[
+        {"id":"e1","source":"n1","target":"n2"},
+        {"id":"e2","source":"n2","target":"n3"}
+      ]
+    }
+  }' | python3 -c 'import sys,json; print(json.load(sys.stdin)["id"])')
+
+curl -s -X POST "http://127.0.0.1:8000/api/flows/$FLOW_ID/publish" \
+  -H 'content-type: application/json' \
+  -d '{"changelog":"b2"}'
+
+# Requires Worker + Temporal credentials
+curl -s -X POST "http://127.0.0.1:8000/api/flows/$FLOW_ID/versions/1/runs" \
+  -H 'content-type: application/json' \
+  -d '{}'
+```
+
+Invalid graphs return HTTP 422 with actionable `errors` and do not create a version.
+
 ## Tests (critical paths)
 
 ```bash
+# Shared IR validation/compile
+cd packages/flowforge-ir && python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+pytest
+
 # Shared Temporal config/connect AC tests
 cd packages/flowforge-temporal && python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 pytest
 
-# BFF + Worker (includes A4 WorkflowEnvironment tests)
-cd backend && source .venv/bin/activate && pytest
-cd worker && source .venv/bin/activate && pytest
+# BFF + Worker (A3/A4 + B2 publish / linear interpreter)
+cd backend && source .venv/bin/activate
+pip install -e ../packages/flowforge-temporal -e ../packages/flowforge-ir -e ".[dev]"
+pytest
+
+cd worker && source .venv/bin/activate
+pip install -e ../packages/flowforge-temporal -e ../packages/flowforge-ir -e ".[dev]"
+pytest
 ```
 
 ## Out of scope / later
 
-- Full Flows home / publish UI
-- Full IR interpreter node execution beyond noop stub
+- Full Flows home / publish modal UI (Epic H / B1)
+- Split/Merge, Human approval, webhook Run now

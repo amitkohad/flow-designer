@@ -12,7 +12,11 @@ from flowforge_temporal import (
     connect_temporal_client,
     load_temporal_config,
 )
-from flowforge_worker.activities import durable_noop_activity, noop_activity
+from flowforge_worker.activities import (
+    durable_noop_activity,
+    http_request_activity,
+    noop_activity,
+)
 from flowforge_worker.workflows import FlowforgeFlow
 
 
@@ -23,7 +27,7 @@ async def run_worker() -> None:
         client,
         task_queue=cfg.task_queue,
         workflows=[FlowforgeFlow],
-        activities=[noop_activity, durable_noop_activity],
+        activities=[noop_activity, durable_noop_activity, http_request_activity],
     )
     print(
         f"Flowforge Worker listening task_queue={cfg.task_queue} "

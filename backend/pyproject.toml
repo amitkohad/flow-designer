@@ -10,8 +10,10 @@ dependencies = [
   "psycopg[binary]>=3.2.0",
   "alembic>=1.14.0",
   "pydantic>=2.9.0",
-  # Install shared package first: pip install -e ../packages/flowforge-temporal
-  # (start-api.sh / check scripts do this automatically.)
+  # Install shared packages first:
+  #   pip install -e ../packages/flowforge-temporal
+  #   pip install -e ../packages/flowforge-ir
+  # (start-api.sh / migrate-db.sh do this automatically.)
 ]
 
 [project.optional-dependencies]
