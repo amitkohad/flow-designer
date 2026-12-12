@@ -53,7 +53,7 @@ export const INSERT_CATALOG: InsertCatalogItem[] = [
     description: 'Join parallel branches with a join policy',
     icon: 'M',
     defaultLabel: 'Merge',
-    defaultSubtitle: 'Join parallel branches',
+    defaultSubtitle: 'Merges 0 branches together',
   },
   {
     type: 'Wait',

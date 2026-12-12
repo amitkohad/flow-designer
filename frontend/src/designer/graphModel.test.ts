@@ -3,10 +3,13 @@ import {
   deleteNode,
   duplicateNode,
   insertNodeOnEdge,
+  mergeBranchesSubtitle,
+  mergeSelectEligibility,
   nodeTitle,
+  routeNodeToMerge,
   type DraftGraph,
 } from './graphModel'
-import { sampleLinearDraft } from './sampleDraft'
+import { sampleLinearDraft, sampleMergeSelectDraft } from './sampleDraft'
 
 function base(): DraftGraph {
   return sampleLinearDraft()
@@ -111,5 +114,36 @@ describe('graphModel insert Split fan-out (C3 US3)', () => {
     const graph = base()
     const next = insertNodeOnEdge(graph, 'missing-edge', 'Split')
     expect(next).toEqual(graph)
+  })
+})
+
+describe('graphModel routeNodeToMerge (C4 US4)', () => {
+  it('routes Sanctions to Merge with pink inbound, orphan End cleanup, subtitle', () => {
+    const graph = sampleMergeSelectDraft()
+    expect(mergeSelectEligibility(graph, 'n-merge', 'n-sanctions')).toBe(
+      'eligible',
+    )
+    expect(mergeSelectEligibility(graph, 'n-merge', 'n-credit')).toBe(
+      'already_routed',
+    )
+
+    const next = routeNodeToMerge(graph, 'n-merge', 'n-sanctions')
+    expect(
+      next.edges.some((e) => e.source === 'n-sanctions' && e.target === 'n-merge'),
+    ).toBe(true)
+    expect(next.nodes.some((n) => n.id === 'n-end-b')).toBe(false)
+    expect(next.edges.some((e) => e.id === 'e-b-end')).toBe(false)
+
+    const merge = next.nodes.find((n) => n.id === 'n-merge')
+    expect(merge?.data?.subtitle).toBe(mergeBranchesSubtitle(2))
+  })
+
+  it('leaves the graph unchanged for ineligible or missing Merge', () => {
+    const graph = sampleMergeSelectDraft()
+    expect(routeNodeToMerge(graph, 'n-merge', 'n-credit')).toEqual(graph)
+    expect(routeNodeToMerge(graph, 'n-merge', 'n-end-b')).toEqual(graph)
+    expect(routeNodeToMerge(graph, 'missing-merge', 'n-sanctions')).toEqual(
+      graph,
+    )
   })
 })

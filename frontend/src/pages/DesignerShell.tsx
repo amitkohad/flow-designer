@@ -16,7 +16,11 @@ import {
   type DraftGraph,
   type DraftNode,
 } from '../designer/graphModel'
-import { sampleLinearDraft, sampleSplitDraft } from '../designer/sampleDraft'
+import {
+  sampleLinearDraft,
+  sampleMergeSelectDraft,
+  sampleSplitDraft,
+} from '../designer/sampleDraft'
 import './DesignerShell.css'
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? 'http://127.0.0.1:8000'
@@ -52,20 +56,28 @@ export function DesignerShell() {
     setError(null)
     setGraph(null)
 
-    // Offline chrome demos — no BFF required (C1/C3 walkthrough / local UX check).
-    if (flowId === 'demo' || flowId === 'demo-split') {
+    // Offline chrome demos — no BFF required (C1/C3/C4 walkthrough / local UX check).
+    if (
+      flowId === 'demo' ||
+      flowId === 'demo-split' ||
+      flowId === 'demo-merge'
+    ) {
       const demo =
-        flowId === 'demo-split'
-          ? sampleSplitDraft('Vendor onboarding')
-          : sampleLinearDraft('Vendor onboarding')
+        flowId === 'demo-merge'
+          ? sampleMergeSelectDraft('Vendor onboarding')
+          : flowId === 'demo-split'
+            ? sampleSplitDraft('Vendor onboarding')
+            : sampleLinearDraft('Vendor onboarding')
       setFlow({
         id: '00000000-0000-4000-8000-000000000001',
         tenant_id: 'acme',
         name: 'Vendor onboarding',
         description:
-          flowId === 'demo-split'
-            ? 'Offline Split PATH A/B/C demo'
-            : 'Offline designer chrome demo',
+          flowId === 'demo-merge'
+            ? 'Offline Merge SELECT NODES demo'
+            : flowId === 'demo-split'
+              ? 'Offline Split PATH A/B/C demo'
+              : 'Offline designer chrome demo',
         draft_graph: {
           nodes: demo.nodes,
           edges: demo.edges,
