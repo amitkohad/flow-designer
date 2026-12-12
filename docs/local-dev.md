@@ -26,6 +26,8 @@ curl -s http://127.0.0.1:8000/health
 ./scripts/start-spa.sh
 ```
 
+`start-spa.sh` runs `npm install` every time so new dependencies (for example `react-router-dom` after Flows home) resolve after you pull. If you start Vite by hand, run `cd frontend && npm install` after pulls that touch `package.json` / `package-lock.json`.
+
 Open [http://127.0.0.1:5173/](http://127.0.0.1:5173/).
 
 ## Worker hello (offline)
