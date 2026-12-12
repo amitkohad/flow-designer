@@ -5,15 +5,19 @@ description = "Flowforge Temporal Python Worker package"
 requires-python = ">=3.11"
 dependencies = [
   "temporalio>=1.7.0",
+  # Install shared package first: pip install -e ../packages/flowforge-temporal
+  # (worker scripts do this automatically.)
 ]
 
 [project.optional-dependencies]
 dev = [
   "pytest>=8.0.0",
+  "pytest-asyncio>=0.24.0",
 ]
 
 [project.scripts]
 flowforge-worker-hello = "flowforge_worker.hello:main"
+flowforge-worker-connect = "flowforge_worker.connect_check:main"
 
 [build-system]
 requires = ["setuptools>=68"]

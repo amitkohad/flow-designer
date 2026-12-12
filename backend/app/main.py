@@ -1,12 +1,19 @@
-"""Flowforge BFF — hello shell (no Temporal client yet; see story A2)."""
+"""Flowforge BFF — health shell + Temporal Cloud connect (A2)."""
 
-from fastapi import FastAPI
+from __future__ import annotations
+
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from flowforge_temporal import (
+    TemporalConfigError,
+    connect_temporal_client,
+    load_temporal_config,
+)
 
 app = FastAPI(
     title="Flowforge BFF",
     version="0.1.0",
-    description="Platform BFF shell. Temporal Cloud wiring lands in A2.",
+    description="Platform BFF. Temporal Cloud auth via env (A2).",
 )
 
 app.add_middleware(
@@ -23,7 +30,7 @@ app.add_middleware(
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    """Liveness for local start scripts — no Temporal dependency."""
+    """Liveness — no Temporal dependency."""
     return {"status": "ok", "service": "flowforge-bff"}
 
 
@@ -32,5 +39,46 @@ def hello() -> dict[str, str]:
     """Runnable stub used by the SPA shell."""
     return {
         "message": "Hello from Flowforge BFF",
-        "temporal": "not-connected",
+        "temporal": "configure-via-env",
+    }
+
+
+@app.get("/api/temporal/config")
+def temporal_config() -> dict:
+    """
+    Validate and return non-secret Temporal config.
+
+    Missing credentials → HTTP 503 with a clear error (no silent fallback).
+    """
+    try:
+        cfg = load_temporal_config()
+    except TemporalConfigError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {"status": "configured", **cfg.public_dict()}
+
+
+@app.post("/api/temporal/connect")
+async def temporal_connect() -> dict:
+    """
+    Attempt a Temporal Cloud client connection using env credentials.
+
+    Missing credentials → HTTP 503 with a clear error (no silent fallback).
+    """
+    try:
+        cfg = load_temporal_config()
+        client = await connect_temporal_client(cfg)
+    except TemporalConfigError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:  # connection/runtime failures after config OK
+        raise HTTPException(
+            status_code=502,
+            detail=f"Temporal connection failed: {exc}",
+        ) from exc
+
+    # Prove the client is usable without starting workflows (A4).
+    return {
+        "status": "connected",
+        "namespace": client.namespace,
+        "identity": client.identity,
+        **cfg.public_dict(),
     }

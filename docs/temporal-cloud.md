@@ -1,0 +1,43 @@
+# Temporal Cloud auth wiring (A2)
+
+Flowforge connects to **Temporal Cloud** via the Temporal Python SDK. There is no Temporal Server fork. Credentials never go in Search Attributes.
+
+Shared helpers live in `packages/flowforge-temporal` and are used by the FastAPI BFF and the Worker package.
+
+## Required secrets / env
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `TEMPORAL_ADDRESS` | yes | gRPC host, e.g. `ns.account.tmprl.cloud:7233` |
+| `TEMPORAL_NAMESPACE` | yes | Namespace id, e.g. `ns.account` |
+| `TEMPORAL_API_KEY` | API-key mode | Cloud API key |
+| `TEMPORAL_TLS_CLIENT_CERT_PATH` | mTLS mode | Client certificate PEM path |
+| `TEMPORAL_TLS_CLIENT_KEY_PATH` | mTLS mode | Client private key PEM path |
+| `TEMPORAL_TLS_SERVER_ROOT_CA_PATH` | optional | Custom server CA PEM |
+| `TEMPORAL_AUTH_MODE` | optional | `api_key` or `mtls` (auto-detected if omitted) |
+| `TEMPORAL_TASK_QUEUE` | optional | Defaults to `flowforge` |
+
+See `.env.example`. Load secrets from your secret store / shell env — do not commit values.
+
+## Behavior
+
+- **Configured credentials** → BFF `POST /api/temporal/connect` and `./scripts/check-temporal-worker.sh` open a Temporal client.
+- **Missing credentials** → clear `TemporalConfigError` / HTTP 503. **No silent fallback** to localhost Temporal.
+
+## Commands
+
+```bash
+# BFF must be running (./scripts/start-api.sh)
+./scripts/check-temporal-bff.sh
+
+# Worker package connect check
+./scripts/check-temporal-worker.sh
+```
+
+Health (`GET /health`) and the SPA still run without Temporal.
+
+## Out of scope (later stories)
+
+- Interpreter Workflow + Activities (A4)
+- Search Attributes / Fairness on start (A4)
+- Postgres Flow schema (A3)

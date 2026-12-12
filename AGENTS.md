@@ -22,6 +22,10 @@ scripts/   # local start helpers
 docs/      # local development notes
 ```
 
-## Local (A1 shells)
+## Local
 
-See [docs/local-dev.md](docs/local-dev.md). API health and SPA run **without** Temporal Cloud (A2).
+See [docs/local-dev.md](docs/local-dev.md). API health and SPA run without Temporal. Cloud auth: [docs/temporal-cloud.md](docs/temporal-cloud.md).
+
+## Tests
+
+Prefer critical-path tests only (AC happy-path + key failure modes). Skip trivial helper coverage.

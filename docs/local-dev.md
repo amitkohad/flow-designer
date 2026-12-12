@@ -1,6 +1,4 @@
-# Local development (A1 shells)
-
-Start the BFF health endpoint and React SPA **without** Temporal Cloud. Worker Cloud connect is story **A2**.
+# Local development
 
 ## Prerequisites
 
@@ -13,14 +11,12 @@ Start the BFF health endpoint and React SPA **without** Temporal Cloud. Worker C
 ./scripts/start-api.sh
 ```
 
-Verify:
+Verify (no Temporal required):
 
 ```bash
 curl -s http://127.0.0.1:8000/health
 # {"status":"ok","service":"flowforge-bff"}
 ```
-
-Hello stub: `GET http://127.0.0.1:8000/api/hello`
 
 ## React SPA
 
@@ -28,28 +24,37 @@ Hello stub: `GET http://127.0.0.1:8000/api/hello`
 ./scripts/start-spa.sh
 ```
 
-Open [http://127.0.0.1:5173/](http://127.0.0.1:5173/). The shell shows Flowforge branding and can call the BFF hello endpoint when the API is running.
+Open [http://127.0.0.1:5173/](http://127.0.0.1:5173/).
 
-## Worker package (no Temporal)
+## Worker hello (offline)
 
 ```bash
 ./scripts/worker-hello.sh
 ```
 
-Prints package identity with `temporal_connected=False`. Interpreter Workflow registration and Cloud auth land in later stories (A2/A4).
+## Temporal Cloud (A2)
 
-## Tests
+Copy `.env.example` → `.env`, fill Cloud credentials, then see [temporal-cloud.md](./temporal-cloud.md).
+
+Missing credentials produce a clear config error (HTTP 503 / non-zero exit) — no silent fallback.
+
+## Tests (critical paths)
 
 ```bash
-# BFF
-cd backend && source .venv/bin/activate && pytest
+# Shared Temporal config/connect AC tests
+cd packages/flowforge-temporal
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]" 2>/dev/null || pip install -e .. && pip install -e ".[dev]"
+# Prefer:
+pip install -e .
+pip install pytest pytest-asyncio
+pytest
 
-# Worker
-cd worker && source .venv/bin/activate && pytest
+# BFF health
+cd backend && source .venv/bin/activate && pytest
 ```
 
-## Out of scope for A1
+## Later stories
 
-- Temporal Cloud Namespace / API keys / mTLS (A2)
 - Postgres Flow schema (A3)
 - Interpreter Workflow + Search Attributes / Fairness (A4)
