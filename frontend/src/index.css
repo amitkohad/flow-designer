@@ -1,0 +1,38 @@
+:root {
+  --ink: #102a2a;
+  --ink-soft: #1f4a4a;
+  --muted: #4d6363;
+  --line: #c5d4d1;
+  --code-bg: #e4eeeb;
+  --bg-top: #e8f2ef;
+  --bg-bottom: #f7faf8;
+  --display: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua',
+    Georgia, serif;
+  --sans: 'Avenir Next', 'Segoe UI', Candara, Calibri, sans-serif;
+  --mono: 'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace;
+
+  font-family: var(--sans);
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse 80% 50% at 10% -10%, #b8d9d0 0%, transparent 55%),
+    linear-gradient(165deg, var(--bg-top), var(--bg-bottom));
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100svh;
+}
+
+#root {
+  min-height: 100svh;
+}

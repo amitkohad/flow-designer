@@ -1,0 +1,24 @@
+[project]
+name = "flowforge-worker"
+version = "0.1.0"
+description = "Flowforge Temporal Python Worker package"
+requires-python = ">=3.11"
+dependencies = [
+  "temporalio>=1.7.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0.0",
+]
+
+[project.scripts]
+flowforge-worker-hello = "flowforge_worker.hello:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["flowforge_worker*"]
