@@ -48,9 +48,9 @@ def test_start_run_pins_published_version_ir(client: TestClient) -> None:
             return {"task_queue": self.task_queue}
 
     with (
-        patch("app.flows.load_temporal_config", return_value=_Cfg()),
-        patch("app.flows.connect_temporal_client", new_callable=AsyncMock) as connect,
-        patch("app.flows.start_flowforge_flow", new_callable=AsyncMock) as start,
+        patch("app.run_start.load_temporal_config", return_value=_Cfg()),
+        patch("app.run_start.connect_temporal_client", new_callable=AsyncMock) as connect,
+        patch("app.run_start.start_flowforge_flow", new_callable=AsyncMock) as start,
     ):
         connect.return_value = object()
         start.return_value = handle

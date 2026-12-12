@@ -111,6 +111,7 @@ describe('Flows home (B1)', () => {
           name: 'Untitled flow',
           description: null,
           draft_graph: { nodes: [], edges: [] },
+          latest_version: null,
         })
       }
       return Response.json([])

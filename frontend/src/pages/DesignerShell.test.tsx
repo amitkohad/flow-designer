@@ -1,0 +1,80 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DesignerShell } from './DesignerShell'
+
+const publishedFlow = {
+  id: '11111111-1111-1111-1111-111111111111',
+  tenant_id: 'acme',
+  name: 'Vendor onboarding',
+  description: null,
+  draft_graph: { nodes: [], edges: [] },
+  latest_version: 2,
+}
+
+function renderDesigner() {
+  return render(
+    <MemoryRouter initialEntries={[`/flows/${publishedFlow.id}`]}>
+      <Routes>
+        <Route path="/flows/:flowId" element={<DesignerShell />} />
+        <Route path="/flows" element={<div>Flows home</div>} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('Designer Run now (B3)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('starts a Workflow with inputs when Run now is clicked', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.includes('/triggers/webhook') && (!init || init.method === 'GET')) {
+        return new Response('Webhook not configured', { status: 404 })
+      }
+      if (url.endsWith(`/api/flows/${publishedFlow.id}`) && (!init || !init.method || init.method === 'GET')) {
+        return Response.json(publishedFlow)
+      }
+      if (url.endsWith('/run-now') && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body ?? '{}')) as {
+          inputs?: Record<string, unknown>
+        }
+        expect(body.inputs).toEqual({ vendor: 'acme' })
+        return Response.json({
+          status: 'started',
+          workflow_id: 'wf-demo-1',
+          run_id: 'run-1',
+          flow_id: publishedFlow.id,
+          flow_version: 2,
+          trigger: 'run_now',
+        })
+      }
+      return new Response('unexpected', { status: 500 })
+    })
+    vi.stubGlobal('fetch', fetchMock as unknown as typeof fetch)
+
+    renderDesigner()
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Run now' })).toBeEnabled()
+    })
+
+    const textarea = screen.getByLabelText('Run inputs JSON')
+    await user.clear(textarea)
+    await user.click(textarea)
+    // userEvent treats `{` as keyboard descriptors; set value directly.
+    textarea.focus()
+    Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')!
+      .set!.call(textarea, '{"vendor":"acme"}')
+    textarea.dispatchEvent(new Event('input', { bubbles: true }))
+    await user.click(screen.getByRole('button', { name: 'Run now' }))
+
+    expect(
+      await screen.findByText(/Started v2 · wf-demo-1/),
+    ).toBeInTheDocument()
+  })
+})

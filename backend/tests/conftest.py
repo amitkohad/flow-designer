@@ -41,11 +41,12 @@ def migrated_database() -> str:
 def client(migrated_database: str) -> TestClient:
     from app.db import SessionLocal, configure_engine
     from app.main import app
-    from app.models import Flow, FlowVersion
+    from app.models import Flow, FlowVersion, WebhookTrigger
 
     configure_engine(migrated_database)
 
     with SessionLocal() as session:
+        session.query(WebhookTrigger).delete()
         session.query(FlowVersion).delete()
         session.query(Flow).delete()
         session.commit()
