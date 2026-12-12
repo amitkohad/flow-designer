@@ -17,6 +17,7 @@ import {
   type DraftNode,
 } from '../designer/graphModel'
 import {
+  sampleJoinPolicyDraft,
   sampleLinearDraft,
   sampleMergeSelectDraft,
   sampleSplitDraft,
@@ -64,11 +65,13 @@ export function DesignerShell() {
       flowId === 'demo-join'
     ) {
       const demo =
-        flowId === 'demo-merge' || flowId === 'demo-join'
-          ? sampleMergeSelectDraft('Vendor onboarding')
-          : flowId === 'demo-split'
-            ? sampleSplitDraft('Vendor onboarding')
-            : sampleLinearDraft('Vendor onboarding')
+        flowId === 'demo-join'
+          ? sampleJoinPolicyDraft('Vendor onboarding')
+          : flowId === 'demo-merge'
+            ? sampleMergeSelectDraft('Vendor onboarding')
+            : flowId === 'demo-split'
+              ? sampleSplitDraft('Vendor onboarding')
+              : sampleLinearDraft('Vendor onboarding')
       setFlow({
         id: '00000000-0000-4000-8000-000000000001',
         tenant_id: 'acme',
