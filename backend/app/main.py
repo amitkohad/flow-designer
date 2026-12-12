@@ -1,4 +1,4 @@
-"""Flowforge BFF — Temporal Cloud connect (A2) + Flow draft persistence (A3)."""
+"""Flowforge BFF — health, Temporal auth (A2), Flow drafts (A3), start Workflow (A4)."""
 
 from __future__ import annotations
 
@@ -11,11 +11,15 @@ from flowforge_temporal import (
 )
 
 from app.flows import router as flows_router
+from app.workflows_api import router as workflows_router
 
 app = FastAPI(
     title="Flowforge BFF",
     version="0.1.0",
-    description="Platform BFF. Temporal Cloud auth (A2); Flow schema (A3).",
+    description=(
+        "Platform BFF: Temporal Cloud auth (A2), Flow schema (A3), "
+        "interpreter Workflow start + Search Attributes / Fairness (A4)."
+    ),
 )
 
 app.add_middleware(
@@ -30,6 +34,7 @@ app.add_middleware(
 )
 
 app.include_router(flows_router)
+app.include_router(workflows_router)
 
 
 @app.get("/health")
@@ -79,7 +84,6 @@ async def temporal_connect() -> dict:
             detail=f"Temporal connection failed: {exc}",
         ) from exc
 
-    # Prove the client is usable without starting workflows (A4).
     return {
         "status": "connected",
         "namespace": client.namespace,

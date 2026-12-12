@@ -67,23 +67,42 @@ curl -s -X POST http://127.0.0.1:8000/api/flows \
 # PUT /api/flows/{id}/draft with a graph body, then GET /api/flows/{id}
 ```
 
+## Interpreter Worker + start (A4)
+
+With Temporal credentials configured:
+
+```bash
+# Terminal 1 — Worker (registers FlowforgeFlow + noop Activity)
+./scripts/start-worker.sh
+
+# Terminal 2 — BFF, then start a run (Fairness key = tenant; SAs set)
+curl -s -X POST http://127.0.0.1:8000/api/workflows/start \
+  -H 'content-type: application/json' \
+  -d '{
+    "tenant_id":"acme",
+    "flow_id":"flow-demo",
+    "flow_version":"1",
+    "ir":{"nodes":[{"id":"n1","type":"End"}],"edges":[]}
+  }'
+```
+
+Search Attributes on start: `TenantId`, `FlowId`, `FlowVersion` (keywords only — never secrets).  
+Fairness: `priority.fairness_key = tenant_id`.
+
 ## Tests (critical paths)
 
 ```bash
 # Shared Temporal config/connect AC tests
-cd packages/flowforge-temporal
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]" 2>/dev/null || pip install -e .. && pip install -e ".[dev]"
-# Prefer:
-pip install -e .
-pip install pytest pytest-asyncio
+cd packages/flowforge-temporal && python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
 pytest
 
-# BFF health + Flow draft AC
+# BFF + Worker (includes A4 WorkflowEnvironment tests)
 cd backend && source .venv/bin/activate && pytest
+cd worker && source .venv/bin/activate && pytest
 ```
 
-## Later stories
+## Out of scope / later
 
-- Interpreter Workflow + Search Attributes / Fairness (A4)
-- Full Flows home / publish UI (later stories)
+- Full Flows home / publish UI
+- Full IR interpreter node execution beyond noop stub

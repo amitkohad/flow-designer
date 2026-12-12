@@ -6,12 +6,12 @@ requires-python = ">=3.11"
 dependencies = [
   "fastapi>=0.115.0",
   "uvicorn[standard]>=0.32.0",
-  # Install shared package first: pip install -e ../packages/flowforge-temporal
-  # (start-api.sh / check scripts do this automatically.)
   "sqlalchemy>=2.0.36",
   "psycopg[binary]>=3.2.0",
   "alembic>=1.14.0",
   "pydantic>=2.9.0",
+  # Install shared package first: pip install -e ../packages/flowforge-temporal
+  # (start-api.sh / check scripts do this automatically.)
 ]
 
 [project.optional-dependencies]
@@ -31,3 +31,5 @@ include = ["app*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

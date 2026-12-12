@@ -22,6 +22,9 @@ Specs: [amitkohad/flow-forge-spec](https://github.com/amitkohad/flow-forge-spec)
 
 # Optional — Worker hello stub (offline)
 ./scripts/worker-hello.sh
+
+# With Temporal env configured — interpreter Worker (A4)
+./scripts/start-worker.sh
 ```
 
 - Health: http://127.0.0.1:8000/health  
@@ -31,7 +34,8 @@ Temporal Cloud auth (A2): copy `.env.example` → `.env`, then see [docs/tempora
 
 Details: [docs/local-dev.md](docs/local-dev.md).
 
-Postgres Flow schema (after A3): `./scripts/migrate-db.sh` then draft APIs under `/api/flows`.
+- Postgres Flow schema (A3): `./scripts/migrate-db.sh` then draft APIs under `/api/flows`
+- Interpreter start (A4): `POST /api/workflows/start` with TenantId/FlowId/FlowVersion SAs + Fairness key = tenant
 
 ## Stack constraints
 
