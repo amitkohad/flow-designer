@@ -17,6 +17,7 @@ flowforge_activate_venv .venv
 
 python -m pip install -q --upgrade pip
 python -m pip install -q -e "$ROOT/packages/flowforge-temporal"
+python -m pip install -q -e "$ROOT/packages/flowforge-ir"
 python -m pip install -q -e ".[dev]"
 
 exec python -m flowforge_worker.worker_main

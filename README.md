@@ -8,6 +8,7 @@ Application repo for **Flowforge**: Temporal-backed LCNC platform.
 | `worker/` | Temporal Python SDK Worker package |
 | `frontend/` | React (Vite) SPA |
 | `packages/flowforge-temporal/` | Shared Temporal Cloud config/connect |
+| `packages/flowforge-ir/` | Linear IR schema + publish validation (B2) |
 
 Specs: [amitkohad/flow-forge-spec](https://github.com/amitkohad/flow-forge-spec) (`specs/001-workflow-automation`).
 
@@ -36,6 +37,7 @@ Details: [docs/local-dev.md](docs/local-dev.md).
 
 - Postgres Flow schema (A3): `./scripts/migrate-db.sh` then draft APIs under `/api/flows`
 - Interpreter start (A4): `POST /api/workflows/start` with TenantId/FlowId/FlowVersion SAs + Fairness key = tenant
+- Linear IR publish (B2): `POST /api/flows/{id}/publish` then `POST /api/flows/{id}/versions/{n}/runs`
 
 ## Stack constraints
 

@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import json
+from typing import Any
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 from temporalio import activity
 
@@ -25,3 +29,71 @@ async def durable_noop_activity(hold_seconds: float = 0.0) -> str:
         activity.heartbeat("holding")
         await asyncio.sleep(hold_seconds)
     return "durable-noop-ok"
+
+
+@activity.defn(name="http_request")
+async def http_request_activity(params: dict[str, Any]) -> dict[str, Any]:
+    """
+    Perform an outbound HTTP request (B2 HTTP node).
+
+    Secrets must not be logged or placed in Search Attributes.
+    """
+    method = str(params.get("method") or "GET").upper()
+    url = str(params.get("url") or "")
+    if not url:
+        raise ValueError("http_request requires url")
+
+    headers = params.get("headers") or {}
+    if not isinstance(headers, dict):
+        headers = {}
+    header_map = {str(k): str(v) for k, v in headers.items()}
+
+    body = params.get("body")
+    data: bytes | None = None
+    if body is not None and method not in {"GET", "HEAD"}:
+        if isinstance(body, (dict, list)):
+            data = json.dumps(body).encode("utf-8")
+            header_map.setdefault("Content-Type", "application/json")
+        elif isinstance(body, str):
+            data = body.encode("utf-8")
+        elif isinstance(body, bytes):
+            data = body
+
+    activity.logger.info("http_request %s %s", method, url)
+
+    def _do_request() -> dict[str, Any]:
+        request = Request(url=url, data=data, headers=header_map, method=method)
+        try:
+            with urlopen(request, timeout=30) as response:
+                raw = response.read(64_000)
+                charset = response.headers.get_content_charset() or "utf-8"
+                text = raw.decode(charset, errors="replace")
+                return {
+                    "ok": 200 <= response.status < 300,
+                    "status_code": response.status,
+                    "url": url,
+                    "method": method,
+                    "body": text,
+                }
+        except HTTPError as exc:
+            raw = exc.read(64_000) if exc.fp is not None else b""
+            text = raw.decode("utf-8", errors="replace")
+            return {
+                "ok": False,
+                "status_code": exc.code,
+                "url": url,
+                "method": method,
+                "body": text,
+                "error": str(exc.reason),
+            }
+        except URLError as exc:
+            return {
+                "ok": False,
+                "status_code": 0,
+                "url": url,
+                "method": method,
+                "body": "",
+                "error": str(exc.reason),
+            }
+
+    return await asyncio.to_thread(_do_request)

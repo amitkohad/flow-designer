@@ -1,9 +1,10 @@
-"""Pydantic request/response models for Flow draft persistence (A3)."""
+"""Pydantic request/response models for Flow drafts, publish, runs, and triggers."""
 
 from __future__ import annotations
 
 import uuid
-from typing import Any
+from datetime import datetime
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -25,5 +26,72 @@ class FlowDraftOut(BaseModel):
     name: str
     description: str | None
     draft_graph: dict[str, Any]
+    latest_version: int | None = None
 
     model_config = {"from_attributes": True}
+
+
+class FlowListItem(BaseModel):
+    """Flows home row: identity + versioned status for list/search."""
+
+    id: uuid.UUID
+    tenant_id: str
+    name: str
+    description: str | None
+    status: Literal["draft", "published"]
+    latest_version: int | None
+    updated_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class PublishBody(BaseModel):
+    changelog: str | None = None
+
+
+class FlowVersionOut(BaseModel):
+    id: uuid.UUID
+    flow_id: uuid.UUID
+    version: int
+    ir: dict[str, Any]
+    content_hash: str
+    changelog: str | None
+    published_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class StartPublishedRunBody(BaseModel):
+    workflow_id: str | None = Field(default=None, max_length=200)
+    inputs: dict[str, Any] = Field(default_factory=dict)
+
+
+class RunNowBody(BaseModel):
+    """Manual Run now — starts the latest published version with optional inputs."""
+
+    inputs: dict[str, Any] = Field(default_factory=dict)
+    workflow_id: str | None = Field(default=None, max_length=200)
+
+
+class ConfigureWebhookBody(BaseModel):
+    """Pin an inbound webhook to a published flow_version (default: latest)."""
+
+    flow_version: int | None = Field(default=None, ge=1)
+    rotate_token: bool = False
+
+
+class WebhookTriggerOut(BaseModel):
+    flow_id: uuid.UUID
+    flow_version: int
+    token: str
+    path: str
+    enabled: bool
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class WebhookInboundBody(BaseModel):
+    """Optional JSON body for webhook-triggered runs (becomes workflow inputs)."""
+
+    inputs: dict[str, Any] = Field(default_factory=dict)
