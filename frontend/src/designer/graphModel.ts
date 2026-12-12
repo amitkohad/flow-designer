@@ -113,9 +113,13 @@ export function withDefaultPositions(graph: DraftGraph): DraftGraph {
   }
 }
 
+const INSERT_GAP = 120
+
 /**
  * Splice a catalog node onto an edge: source → new → target.
  * Missing edge / unknown type → graph unchanged (key failure mode).
+ * Downstream nodes (at/after the original target Y) shift by INSERT_GAP
+ * so the new card does not overlap neighbours on the linear demo layout.
  */
 export function insertNodeOnEdge(
   graph: DraftGraph,
@@ -128,10 +132,26 @@ export function insertNodeOnEdge(
 
   const source = graph.nodes.find((n) => n.id === edge.source)
   const target = graph.nodes.find((n) => n.id === edge.target)
-  const midX =
-    ((source?.position?.x ?? 280) + (target?.position?.x ?? 280)) / 2
-  const midY =
-    ((source?.position?.y ?? 0) + (target?.position?.y ?? 120)) / 2
+  const sourceX = source?.position?.x ?? 280
+  const targetX = target?.position?.x ?? 280
+  const sourceY = source?.position?.y ?? 0
+  const targetY = target?.position?.y ?? sourceY + INSERT_GAP
+
+  const shiftedNodes = graph.nodes.map((node) => {
+    const y = node.position?.y ?? 0
+    if (y < targetY) return node
+    return {
+      ...node,
+      position: {
+        x: node.position?.x ?? sourceX,
+        y: y + INSERT_GAP,
+      },
+    }
+  })
+
+  const newTargetY = targetY + INSERT_GAP
+  const midX = (sourceX + targetX) / 2
+  const midY = (sourceY + newTargetY) / 2
 
   const newNodeId = newId('n')
   const newNode: DraftNode = {
@@ -158,7 +178,7 @@ export function insertNodeOnEdge(
 
   return {
     ...graph,
-    nodes: [...graph.nodes, newNode],
+    nodes: [...shiftedNodes, newNode],
     edges: [
       ...graph.edges.filter((e) => e.id !== edgeId),
       upstream,

@@ -42,6 +42,7 @@ describe('graphModel (C1 Dup/Del)', () => {
 describe('graphModel insertNodeOnEdge (C2 US2)', () => {
   it('splices HTTP onto an edge between source and target', () => {
     const graph = base()
+    const waitY = graph.nodes.find((n) => n.id === 'n-wait')!.position!.y
     const next = insertNodeOnEdge(graph, 'e2', 'HTTP')
     expect(next.nodes).toHaveLength(graph.nodes.length + 1)
     const inserted = next.nodes.find(
@@ -56,6 +57,10 @@ describe('graphModel insertNodeOnEdge (C2 US2)', () => {
     expect(
       next.edges.some((e) => e.source === inserted!.id && e.target === 'n-wait'),
     ).toBe(true)
+    // Downstream nodes shift so the spliced card has room.
+    expect(next.nodes.find((n) => n.id === 'n-wait')!.position!.y).toBe(
+      waitY + 120,
+    )
   })
 
   it('leaves the graph unchanged when the edge is missing', () => {
