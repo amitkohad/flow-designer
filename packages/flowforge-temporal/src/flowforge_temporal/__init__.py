@@ -7,11 +7,20 @@ from flowforge_temporal.config import (
     load_temporal_config,
 )
 from flowforge_temporal.connect import connect_temporal_client
+from flowforge_temporal.search_attributes import (
+    CUSTOM_SEARCH_ATTRIBUTE_KEYS,
+    run_search_attributes,
+)
+from flowforge_temporal.start import FLOWFORGE_FLOW_NAME, start_flowforge_flow
 
 __all__ = [
     "AuthMode",
+    "CUSTOM_SEARCH_ATTRIBUTE_KEYS",
+    "FLOWFORGE_FLOW_NAME",
     "TemporalConfig",
     "TemporalConfigError",
     "connect_temporal_client",
     "load_temporal_config",
+    "run_search_attributes",
+    "start_flowforge_flow",
 ]

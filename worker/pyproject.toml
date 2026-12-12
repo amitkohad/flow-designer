@@ -18,6 +18,11 @@ dev = [
 [project.scripts]
 flowforge-worker-hello = "flowforge_worker.hello:main"
 flowforge-worker-connect = "flowforge_worker.connect_check:main"
+flowforge-worker = "flowforge_worker.worker_main:main"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 
 [build-system]
 requires = ["setuptools>=68"]

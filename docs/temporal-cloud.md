@@ -36,8 +36,25 @@ See `.env.example`. Load secrets from your secret store / shell env — do not c
 
 Health (`GET /health`) and the SPA still run without Temporal.
 
+## Custom Search Attributes (A4)
+
+Register these **Keyword** Search Attributes on the Namespace before production starts (Cloud UI / `tcld`):
+
+- `TenantId`
+- `FlowId`
+- `FlowVersion`
+
+Never store secrets or PII in Search Attributes. Fairness key on start = `tenant_id`.
+
+## Worker (A4)
+
+```bash
+./scripts/start-worker.sh
+```
+
+Registers `FlowforgeFlow` + `noop` Activity on `TEMPORAL_TASK_QUEUE`.
+
 ## Out of scope (later stories)
 
-- Interpreter Workflow + Activities (A4)
-- Search Attributes / Fairness on start (A4)
-- Postgres Flow schema (A3)
+- Full IR node interpreter beyond noop stub
+- Postgres Flow schema (A3 — see local-dev.md)
