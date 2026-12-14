@@ -24,6 +24,14 @@ from flowforge_temporal.schedules import (
     validate_timezone,
 )
 from flowforge_temporal.start import FLOWFORGE_FLOW_NAME, start_flowforge_flow
+from flowforge_temporal.history import (
+    RunTimeline,
+    TimelineStep,
+    build_run_timeline,
+    cancel_flowforge_run,
+    fetch_workflow_history,
+    terminate_flowforge_run,
+)
 from flowforge_temporal.visibility import (
     RunDescribeRow,
     RunListRow,
@@ -38,15 +46,20 @@ __all__ = [
     "FLOWFORGE_FLOW_NAME",
     "RunDescribeRow",
     "RunListRow",
+    "RunTimeline",
     "ScheduleCreateResult",
     "ScheduleValidationError",
     "TemporalConfig",
     "TemporalConfigError",
+    "TimelineStep",
+    "build_run_timeline",
     "build_runs_list_query",
+    "cancel_flowforge_run",
     "connect_temporal_client",
     "create_flowforge_schedule",
     "describe_flowforge_run",
     "describe_flowforge_schedule",
+    "fetch_workflow_history",
     "list_flowforge_runs",
     "list_flowforge_schedules",
     "load_temporal_config",
@@ -55,6 +68,7 @@ __all__ = [
     "preview_daily_fires",
     "run_search_attributes",
     "start_flowforge_flow",
+    "terminate_flowforge_run",
     "unpause_flowforge_schedule",
     "validate_timezone",
 ]

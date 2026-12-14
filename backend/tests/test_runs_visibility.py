@@ -80,13 +80,24 @@ def test_get_run_uses_describe(client: TestClient) -> None:
         source="describe",
     )
 
+    from flowforge_temporal.history import RunTimeline
+
+    empty_timeline = RunTimeline(
+        steps=[], history_events=[], source="history", parallel_groups=[]
+    )
+
     with (
         patch("app.runs.load_temporal_config", return_value=_cfg()),
         patch("app.runs.connect_temporal_client", new_callable=AsyncMock) as connect,
         patch("app.runs.describe_flowforge_run", new_callable=AsyncMock) as describe,
+        patch("app.runs.fetch_workflow_history", new_callable=AsyncMock) as fetch_hist,
+        patch("app.runs._maybe_result_steps", new_callable=AsyncMock) as result_steps,
+        patch("app.runs.build_run_timeline", return_value=empty_timeline),
     ):
         connect.return_value = object()
         describe.return_value = row
+        fetch_hist.return_value = object()
+        result_steps.return_value = None
         response = client.get("/api/runs/wf-1", params={"run_id": "run-1"})
 
     assert response.status_code == 200, response.text

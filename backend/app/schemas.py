@@ -171,8 +171,32 @@ class RunListItem(BaseModel):
     source: Literal["visibility"] = "visibility"
 
 
+class TimelineStepOut(BaseModel):
+    """Debugger timeline row (IR node and/or Activity)."""
+
+    id: str
+    kind: str
+    title: str
+    status: str
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+    parallel_group: str | None = None
+    activity_name: str | None = None
+    activity_id: str | None = None
+    error: str | None = None
+    detail: dict[str, Any] = Field(default_factory=dict)
+    event_ids: list[int] = Field(default_factory=list)
+
+
+class HistoryEventOut(BaseModel):
+    event_id: int
+    event_type: str
+    event_time: datetime | None = None
+    summary: dict[str, Any] = Field(default_factory=dict)
+
+
 class RunDetail(BaseModel):
-    """Authoritative run snapshot from Describe (not Visibility)."""
+    """Authoritative run snapshot from Describe + history timeline (F1/F2)."""
 
     workflow_id: str
     run_id: str
@@ -191,6 +215,31 @@ class RunDetail(BaseModel):
         "Authoritative state from DescribeWorkflowExecution. "
         "The Runs list is eventually consistent via Visibility."
     )
+    timeline: list[TimelineStepOut] = Field(default_factory=list)
+    timeline_source: str | None = None
+    parallel_groups: list[str] = Field(default_factory=list)
+    history_events: list[HistoryEventOut] = Field(default_factory=list)
+    can_cancel: bool = False
+    can_terminate: bool = False
+
+
+class CancelRunBody(BaseModel):
+    reason: str | None = Field(default=None, max_length=500)
+    run_id: str | None = Field(default=None, max_length=200)
+
+
+class TerminateRunBody(BaseModel):
+    reason: str | None = Field(default=None, max_length=500)
+    run_id: str | None = Field(default=None, max_length=200)
+
+
+class RunActionResult(BaseModel):
+    status: str
+    workflow_id: str
+    run_id: str | None = None
+    actor: str
+    reason: str | None = None
+    action: Literal["cancel", "terminate"]
 
 
 class ApprovalDecisionOut(BaseModel):
