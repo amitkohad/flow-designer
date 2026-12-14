@@ -42,6 +42,8 @@ async def start_pinned_run(
 
     wf_id = workflow_id or f"flow-{flow_id}-v{version}-{uuid.uuid4().hex[:12]}"
     ir_payload = dict(version_row.ir)
+    # Tenant id for Activity secret-store lookups (not a secret; also on SAs).
+    ir_payload["tenant_id"] = flow.tenant_id
     if inputs:
         ir_payload = {**ir_payload, "inputs": inputs}
 

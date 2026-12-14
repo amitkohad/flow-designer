@@ -3,6 +3,7 @@
 export type IrNodeType =
   | 'Manual'
   | 'HTTP'
+  | 'Notify'
   | 'Wait'
   | 'End'
   | 'Split'
@@ -28,6 +29,12 @@ export const NODE_BADGES: Record<string, BadgeTone> = {
     background: '#e8eef2',
     color: '#3a5f7a',
     dot: '#3a5f7a',
+  },
+  Notify: {
+    label: 'NOTIFY',
+    background: '#e8f0e6',
+    color: '#3d5a3a',
+    dot: '#3d5a3a',
   },
   Wait: {
     label: 'WAIT',
@@ -64,6 +71,7 @@ export const NODE_BADGES: Record<string, BadgeTone> = {
 export const DEFAULT_SUBTITLES: Record<string, string> = {
   Manual: 'Trigger from UI or API',
   HTTP: 'Execute HTTP Activity',
+  Notify: 'Email or Slack notification',
   Wait: 'Delay with Workflow timer',
   End: 'Terminal step',
   Split: 'Fan-out parallel branches',

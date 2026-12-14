@@ -6,6 +6,7 @@ IR_SCHEMA_VERSION = "flowforge.ir.v0"
 
 NODE_TYPE_MANUAL = "Manual"
 NODE_TYPE_HTTP = "HTTP"
+NODE_TYPE_NOTIFY = "Notify"
 NODE_TYPE_WAIT = "Wait"
 NODE_TYPE_END = "End"
 NODE_TYPE_SPLIT = "Split"
@@ -16,6 +17,7 @@ LINEAR_NODE_TYPES = frozenset(
     {
         NODE_TYPE_MANUAL,
         NODE_TYPE_HTTP,
+        NODE_TYPE_NOTIFY,
         NODE_TYPE_WAIT,
         NODE_TYPE_END,
     }
@@ -60,6 +62,10 @@ NODE_TYPE_ALIASES: dict[str, str] = {
     "start": NODE_TYPE_MANUAL,
     "http": NODE_TYPE_HTTP,
     "httprequest": NODE_TYPE_HTTP,
+    "notify": NODE_TYPE_NOTIFY,
+    "notification": NODE_TYPE_NOTIFY,
+    "email": NODE_TYPE_NOTIFY,
+    "slack": NODE_TYPE_NOTIFY,
     "wait": NODE_TYPE_WAIT,
     "delay": NODE_TYPE_WAIT,
     "end": NODE_TYPE_END,

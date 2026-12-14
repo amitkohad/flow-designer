@@ -25,6 +25,7 @@ describe('Insert Node popover (C2 US2)', () => {
     }
     expect(INSERT_CATALOG.map((i) => i.type)).toEqual([
       'HTTP',
+      'Notify',
       'HumanApproval',
       'Split',
       'Merge',

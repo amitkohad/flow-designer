@@ -16,6 +16,7 @@ with workflow.unsafe.imports_passed_through():
         durable_noop_activity,
         http_request_activity,
         noop_activity,
+        notify_activity,
     )
     from flowforge_worker.join import (
         BranchOutcome,
@@ -23,6 +24,7 @@ with workflow.unsafe.imports_passed_through():
         parse_join_policy,
         run_join,
     )
+    from flowforge_worker.retry_presets import retry_policy_for_preset
 
 FLOWFORGE_FLOW_NAME = "FlowforgeFlow"
 # Keep in sync with flowforge_ir.human_approval.APPROVAL_UPDATE_NAME
@@ -31,6 +33,7 @@ _VALID_DECISIONS = frozenset({"approve", "reject"})
 
 _NODE_MANUAL = "Manual"
 _NODE_HTTP = "HTTP"
+_NODE_NOTIFY = "Notify"
 _NODE_WAIT = "Wait"
 _NODE_END = "End"
 _NODE_SPLIT = "Split"
@@ -164,8 +167,10 @@ class FlowforgeFlow:
 
         steps: list[dict[str, Any]] = []
         http_results: list[dict[str, Any]] = []
+        notify_results: list[dict[str, Any]] = []
         merge_results: list[dict[str, Any]] = []
         approval_results: list[dict[str, Any]] = []
+        tenant_id = str(ir.get("tenant_id") or "")
 
         while current is not None:
             node = nodes[current]
@@ -184,7 +189,9 @@ class FlowforgeFlow:
                 continue
 
             if ntype == _NODE_HTTP:
-                step, http_result, failed = await self._exec_http(current, config)
+                step, http_result, failed = await self._exec_http(
+                    current, config, tenant_id=tenant_id
+                )
                 steps.append(step)
                 http_results.append(http_result)
                 if failed:
@@ -193,6 +200,26 @@ class FlowforgeFlow:
                         "node_count": len(nodes),
                         "steps": steps,
                         "http_results": http_results,
+                        "notify_results": notify_results,
+                        "merge_results": merge_results,
+                        "failed_node": current,
+                    }
+                current = _single_out(outgoing, current)
+                continue
+
+            if ntype == _NODE_NOTIFY:
+                step, notify_result, failed = await self._exec_notify(
+                    current, config, tenant_id=tenant_id
+                )
+                steps.append(step)
+                notify_results.append(notify_result)
+                if failed:
+                    return {
+                        "status": "failed",
+                        "node_count": len(nodes),
+                        "steps": steps,
+                        "http_results": http_results,
+                        "notify_results": notify_results,
                         "merge_results": merge_results,
                         "approval_results": approval_results,
                         "failed_node": current,
@@ -233,6 +260,7 @@ class FlowforgeFlow:
                     "node_count": len(nodes),
                     "steps": steps,
                     "http_results": http_results,
+                    "notify_results": notify_results,
                     "merge_results": merge_results,
                     "approval_results": approval_results,
                 }
@@ -247,6 +275,7 @@ class FlowforgeFlow:
                         "node_count": len(nodes),
                         "steps": steps,
                         "http_results": http_results,
+                        "notify_results": notify_results,
                         "merge_results": merge_results,
                         "approval_results": approval_results,
                         "error": f"Split '{current}' has no reachable Merge",
@@ -268,6 +297,8 @@ class FlowforgeFlow:
                     http_results=http_results,
                     approval_results=approval_results,
                     run_context=_run_context(ir),
+                    notify_results=notify_results,
+                    tenant_id=tenant_id,
                 )
                 merge_results.append(
                     {
@@ -303,6 +334,7 @@ class FlowforgeFlow:
                         "node_count": len(nodes),
                         "steps": steps,
                         "http_results": http_results,
+                        "notify_results": notify_results,
                         "merge_results": merge_results,
                         "approval_results": approval_results,
                         "failed_node": merge_id,
@@ -331,6 +363,7 @@ class FlowforgeFlow:
             "node_count": len(nodes),
             "steps": steps,
             "http_results": http_results,
+            "notify_results": notify_results,
             "merge_results": merge_results,
             "approval_results": approval_results,
             "error": "IR ended without End node",
@@ -421,6 +454,8 @@ class FlowforgeFlow:
         http_results: list[dict[str, Any]],
         approval_results: list[dict[str, Any]],
         run_context: dict[str, Any],
+        notify_results: list[dict[str, Any]],
+        tenant_id: str,
     ) -> JoinResult:
         async def _branch(root: str) -> BranchOutcome:
             branch_steps: list[dict[str, Any]] = []
@@ -435,7 +470,9 @@ class FlowforgeFlow:
                     step = await self._exec_wait(current, config)
                     branch_steps.append(step)
                 elif ntype == _NODE_HTTP:
-                    step, http_result, failed = await self._exec_http(current, config)
+                    step, http_result, failed = await self._exec_http(
+                        current, config, tenant_id=tenant_id
+                    )
                     branch_steps.append(step)
                     http_results.append(http_result)
                     if failed:
@@ -444,6 +481,20 @@ class FlowforgeFlow:
                             branch_id=root,
                             status="failed",
                             error=f"HTTP failed on '{current}'",
+                            steps=tuple(branch_steps),
+                        )
+                elif ntype == _NODE_NOTIFY:
+                    step, notify_result, failed = await self._exec_notify(
+                        current, config, tenant_id=tenant_id
+                    )
+                    branch_steps.append(step)
+                    notify_results.append(notify_result)
+                    if failed:
+                        steps.extend(branch_steps)
+                        return BranchOutcome(
+                            branch_id=root,
+                            status="failed",
+                            error=f"Notify failed on '{current}'",
                             steps=tuple(branch_steps),
                         )
                 elif ntype == _NODE_HUMAN:
@@ -519,17 +570,26 @@ class FlowforgeFlow:
         }
 
     async def _exec_http(
-        self, node_id: str, config: dict[str, Any]
+        self,
+        node_id: str,
+        config: dict[str, Any],
+        *,
+        tenant_id: str,
     ) -> tuple[dict[str, Any], dict[str, Any], bool]:
-        params = {
+        params: dict[str, Any] = {
             "method": config.get("method") or "GET",
             "url": config.get("url") or "",
+            # Secret values never enter Workflow args — only refs / flags.
+            "use_connector_secret": bool(config.get("use_connector_secret")),
+            "tenant_id": tenant_id,
         }
         headers = config.get("headers")
         if isinstance(headers, dict):
+            # Non-secret static headers only (designer must not embed credentials).
             params["headers"] = headers
         if "body" in config:
             params["body"] = config["body"]
+        retry_preset = str(config.get("retry_preset") or "default")
         # Deterministic test hook: fail without outbound I/O.
         if config.get("_force_fail") is True:
             http_result = {
@@ -545,18 +605,79 @@ class FlowforgeFlow:
                 http_request_activity,
                 params,
                 start_to_close_timeout=timedelta(seconds=60),
+                heartbeat_timeout=timedelta(seconds=30),
+                retry_policy=retry_policy_for_preset(retry_preset),
             )
         failed = not bool(http_result.get("ok"))
         step = {
             "id": node_id,
             "type": _NODE_HTTP,
             "status": "failed" if failed else "completed",
+            "retry_preset": retry_preset,
             "http": {
                 "status_code": http_result.get("status_code"),
                 "ok": http_result.get("ok"),
+                "secret_header_applied": http_result.get("secret_header_applied"),
             },
         }
         return step, http_result, failed
+
+    async def _exec_notify(
+        self,
+        node_id: str,
+        config: dict[str, Any],
+        *,
+        tenant_id: str,
+    ) -> tuple[dict[str, Any], dict[str, Any], bool]:
+        params: dict[str, Any] = {
+            "channel": config.get("channel") or "slack",
+            "message": config.get("message") or "",
+            "to": config.get("to") or config.get("recipient") or "",
+            "subject": config.get("subject") or "Flowforge notification",
+            "use_connector_secret": bool(
+                config.get("use_connector_secret", True)
+            ),
+            "tenant_id": tenant_id,
+        }
+        # Non-secret test/webhook override only (never API tokens).
+        if config.get("webhook_url"):
+            params["webhook_url"] = config["webhook_url"]
+        if config.get("smtp_host"):
+            params["smtp_host"] = config["smtp_host"]
+        if config.get("smtp_port") is not None:
+            params["smtp_port"] = config["smtp_port"]
+        if config.get("from"):
+            params["from"] = config["from"]
+
+        retry_preset = str(config.get("retry_preset") or "default")
+        try:
+            notify_result = await workflow.execute_activity(
+                notify_activity,
+                params,
+                start_to_close_timeout=timedelta(seconds=60),
+                heartbeat_timeout=timedelta(seconds=30),
+                retry_policy=retry_policy_for_preset(retry_preset),
+            )
+            failed = not bool(notify_result.get("ok"))
+        except Exception as exc:  # Activity exhausted retries
+            notify_result = {
+                "ok": False,
+                "channel": params["channel"],
+                "error": str(exc),
+            }
+            failed = True
+
+        step = {
+            "id": node_id,
+            "type": _NODE_NOTIFY,
+            "status": "failed" if failed else "completed",
+            "retry_preset": retry_preset,
+            "notify": {
+                "ok": notify_result.get("ok"),
+                "channel": notify_result.get("channel"),
+            },
+        }
+        return step, notify_result, failed
 
 
 def _normalize_decision_payload(payload: dict[str, Any]) -> dict[str, Any]:

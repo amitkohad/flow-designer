@@ -31,6 +31,7 @@ from flowforge_ir.schema import (
     NODE_TYPE_HUMAN_APPROVAL,
     NODE_TYPE_MANUAL,
     NODE_TYPE_MERGE,
+    NODE_TYPE_NOTIFY,
     NODE_TYPE_SPLIT,
     NODE_TYPE_WAIT,
 )
@@ -60,6 +61,7 @@ __all__ = [
     "NODE_TYPE_HUMAN_APPROVAL",
     "NODE_TYPE_MANUAL",
     "NODE_TYPE_MERGE",
+    "NODE_TYPE_NOTIFY",
     "NODE_TYPE_SPLIT",
     "NODE_TYPE_WAIT",
     "VALID_DECISIONS",

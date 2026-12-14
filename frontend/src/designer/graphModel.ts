@@ -88,6 +88,28 @@ export function updateMergeJoinPolicy(
   }
 }
 
+/** Patch HTTP / Notify designer fields onto a node (immutable). */
+export function updateNodeDataFields(
+  graph: DraftGraph,
+  nodeId: string,
+  fields: Record<string, unknown>,
+): DraftGraph {
+  if (!graph.nodes.some((n) => n.id === nodeId)) return graph
+  return {
+    ...graph,
+    nodes: graph.nodes.map((node) => {
+      if (node.id !== nodeId) return node
+      return {
+        ...node,
+        data: {
+          ...(node.data ?? {}),
+          ...fields,
+        },
+      }
+    }),
+  }
+}
+
 export function nodeSubtitle(node: DraftNode, fallback: string): string {
   const data = node.data ?? node.config ?? {}
   if (typeof data.subtitle === 'string' && data.subtitle.trim()) {
