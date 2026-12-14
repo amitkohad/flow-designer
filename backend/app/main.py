@@ -1,4 +1,4 @@
-"""Flowforge BFF — health, Temporal, Flows, runs Visibility, connectors, RBAC."""
+"""Flowforge BFF — health, Temporal, Flows, runs, connectors, RBAC, approvals."""
 
 from __future__ import annotations
 
@@ -26,7 +26,8 @@ app = FastAPI(
         "interpreter Workflow start + Search Attributes / Fairness (A4), "
         "Flows home list/search (B1), linear IR publish + version-pinned runs (B2), "
         "Run now + webhook triggers (B3), Runs Visibility list + Describe (F1), "
-        "Connectors catalog + secret store (G1), product RBAC v0 (I1)."
+        "Connectors catalog + secret store (G1), product RBAC v0 (I1), "
+        "HumanApproval inbox projection (D1)."
     ),
 )
 

@@ -1,4 +1,4 @@
-"""Interpreter Workflow — linear + Split/Merge join policies (B2 / C5)."""
+"""Interpreter Workflow — linear + Split/Merge + HumanApproval Updates (B2/C5/D1)."""
 
 from __future__ import annotations
 
@@ -7,9 +7,12 @@ from datetime import timedelta
 from typing import Any
 
 from temporalio import workflow
+from temporalio.exceptions import ApplicationError
 
 with workflow.unsafe.imports_passed_through():
     from flowforge_worker.activities import (
+        complete_human_task_activity,
+        create_human_task_activity,
         durable_noop_activity,
         http_request_activity,
         noop_activity,
@@ -22,6 +25,9 @@ with workflow.unsafe.imports_passed_through():
     )
 
 FLOWFORGE_FLOW_NAME = "FlowforgeFlow"
+# Keep in sync with flowforge_ir.human_approval.APPROVAL_UPDATE_NAME
+APPROVAL_UPDATE_NAME = "submit_approval"
+_VALID_DECISIONS = frozenset({"approve", "reject"})
 
 _NODE_MANUAL = "Manual"
 _NODE_HTTP = "HTTP"
@@ -38,9 +44,15 @@ class FlowforgeFlow:
     Generic interpreter Workflow (constitution II).
 
     B2: linear Manual → HTTP/Wait → End.
-    C5: Split fan-out + Merge JoinPolicy (Wait all / any / N of M,
-    Fail fast, Ignore failures, per-branch + overall timeouts).
+    C5: Split fan-out + Merge JoinPolicy.
+    D1: HumanApproval awaits Temporal Update; inbox projection via Activities.
     """
+
+    def __init__(self) -> None:
+        self._awaiting_node_id: str | None = None
+        self._awaiting_task_id: str | None = None
+        self._pending_decision: dict[str, Any] | None = None
+        self._last_accepted: dict[str, Any] | None = None
 
     @workflow.run
     async def run(self, ir: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -74,6 +86,50 @@ class FlowforgeFlow:
             "steps": [],
         }
 
+    @workflow.update(name=APPROVAL_UPDATE_NAME)
+    def submit_approval(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Accept a human decision while a HumanApproval node is awaiting."""
+        decision = _normalize_decision_payload(payload)
+        update_info = workflow.current_update_info()
+        accepted = {
+            **decision,
+            "node_id": self._awaiting_node_id,
+            "task_id": self._awaiting_task_id,
+            "update_id": update_info.id if update_info else None,
+            "accepted_at": workflow.now().isoformat(),
+        }
+        self._pending_decision = accepted
+        self._last_accepted = accepted
+        return {
+            "status": "accepted",
+            "decision": accepted["decision"],
+            "actor_id": accepted["actor_id"],
+            "node_id": accepted["node_id"],
+            "task_id": accepted["task_id"],
+            "update_id": accepted["update_id"],
+        }
+
+    @submit_approval.validator
+    def validate_submit_approval(self, payload: dict[str, Any]) -> None:
+        """
+        Reject Updates that are not currently awaitable.
+
+        Duplicate Submit after accept → ApplicationError (safe rejection).
+        """
+        if self._awaiting_node_id is None or self._awaiting_task_id is None:
+            raise ApplicationError(
+                "No HumanApproval is awaiting a decision",
+                type="ApprovalNotPending",
+                non_retryable=True,
+            )
+        if self._pending_decision is not None:
+            raise ApplicationError(
+                "Approval already submitted for this HumanApproval node",
+                type="ApprovalAlreadySubmitted",
+                non_retryable=True,
+            )
+        _normalize_decision_payload(payload)
+
     async def _run_graph(self, ir: dict[str, Any]) -> dict[str, Any]:
         nodes = {
             str(n["id"]): n
@@ -104,6 +160,7 @@ class FlowforgeFlow:
         steps: list[dict[str, Any]] = []
         http_results: list[dict[str, Any]] = []
         merge_results: list[dict[str, Any]] = []
+        approval_results: list[dict[str, Any]] = []
 
         while current is not None:
             node = nodes[current]
@@ -132,25 +189,31 @@ class FlowforgeFlow:
                         "steps": steps,
                         "http_results": http_results,
                         "merge_results": merge_results,
+                        "approval_results": approval_results,
                         "failed_node": current,
                     }
                 current = _single_out(outgoing, current)
                 continue
 
             if ntype == _NODE_HUMAN:
-                # Epic D owns Update await; C5 treats as pass-through after Merge.
-                steps.append({"id": current, "type": ntype, "status": "skipped"})
+                step, approval = await self._exec_human_approval(
+                    current, config, run_context=_run_context(ir)
+                )
+                steps.append(step)
+                approval_results.append(approval)
                 current = _single_out(outgoing, current)
                 continue
 
             if ntype == _NODE_END:
                 steps.append({"id": current, "type": ntype, "status": "completed"})
+                await workflow.wait_condition(workflow.all_handlers_finished)
                 return {
                     "status": "completed",
                     "node_count": len(nodes),
                     "steps": steps,
                     "http_results": http_results,
                     "merge_results": merge_results,
+                    "approval_results": approval_results,
                 }
 
             if ntype == _NODE_SPLIT:
@@ -164,6 +227,7 @@ class FlowforgeFlow:
                         "steps": steps,
                         "http_results": http_results,
                         "merge_results": merge_results,
+                        "approval_results": approval_results,
                         "error": f"Split '{current}' has no reachable Merge",
                     }
                 merge_node = nodes[merge_id]
@@ -181,6 +245,8 @@ class FlowforgeFlow:
                     policy=policy,
                     steps=steps,
                     http_results=http_results,
+                    approval_results=approval_results,
+                    run_context=_run_context(ir),
                 )
                 merge_results.append(
                     {
@@ -217,6 +283,7 @@ class FlowforgeFlow:
                         "steps": steps,
                         "http_results": http_results,
                         "merge_results": merge_results,
+                        "approval_results": approval_results,
                         "failed_node": merge_id,
                         "error": join_result.reason,
                     }
@@ -244,8 +311,82 @@ class FlowforgeFlow:
             "steps": steps,
             "http_results": http_results,
             "merge_results": merge_results,
+            "approval_results": approval_results,
             "error": "IR ended without End node",
         }
+
+    async def _exec_human_approval(
+        self,
+        node_id: str,
+        config: dict[str, Any],
+        *,
+        run_context: dict[str, Any],
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        assignees = config.get("assignees") or []
+        if not isinstance(assignees, list):
+            assignees = []
+        label = config.get("label")
+        info = workflow.info()
+
+        created = await workflow.execute_activity(
+            create_human_task_activity,
+            {
+                "tenant_id": run_context.get("tenant_id") or "",
+                "workflow_id": info.workflow_id,
+                "run_id": info.run_id,
+                "flow_id": run_context.get("flow_id") or "",
+                "flow_version": run_context.get("flow_version") or "",
+                "node_id": node_id,
+                "label": label,
+                "assignees": [str(a) for a in assignees],
+            },
+            start_to_close_timeout=timedelta(seconds=60),
+        )
+        task_id = str(created["id"])
+
+        self._awaiting_node_id = node_id
+        self._awaiting_task_id = task_id
+        self._pending_decision = None
+
+        await workflow.wait_condition(lambda: self._pending_decision is not None)
+        decision = dict(self._pending_decision or {})
+
+        completed = await workflow.execute_activity(
+            complete_human_task_activity,
+            {
+                "task_id": task_id,
+                "actor_id": decision.get("actor_id"),
+                "decision": decision.get("decision"),
+                "note": decision.get("note"),
+                "update_id": decision.get("update_id"),
+            },
+            start_to_close_timeout=timedelta(seconds=60),
+        )
+
+        self._awaiting_node_id = None
+        self._awaiting_task_id = None
+        self._pending_decision = None
+
+        approval = {
+            "node_id": node_id,
+            "task_id": task_id,
+            "decision": decision.get("decision"),
+            "actor_id": decision.get("actor_id"),
+            "note": decision.get("note"),
+            "update_id": decision.get("update_id"),
+            "accepted_at": decision.get("accepted_at"),
+            "completed_at": (completed.get("decision") or {}).get("decided_at"),
+            "projection": completed,
+        }
+        step = {
+            "id": node_id,
+            "type": _NODE_HUMAN,
+            "status": "completed",
+            "decision": decision.get("decision"),
+            "actor_id": decision.get("actor_id"),
+            "task_id": task_id,
+        }
+        return step, approval
 
     async def _run_split_branches(
         self,
@@ -257,6 +398,8 @@ class FlowforgeFlow:
         policy: dict[str, object],
         steps: list[dict[str, Any]],
         http_results: list[dict[str, Any]],
+        approval_results: list[dict[str, Any]],
+        run_context: dict[str, Any],
     ) -> JoinResult:
         async def _branch(root: str) -> BranchOutcome:
             branch_steps: list[dict[str, Any]] = []
@@ -283,9 +426,11 @@ class FlowforgeFlow:
                             steps=tuple(branch_steps),
                         )
                 elif ntype == _NODE_HUMAN:
-                    branch_steps.append(
-                        {"id": current, "type": ntype, "status": "skipped"}
+                    step, approval = await self._exec_human_approval(
+                        current, config, run_context=run_context
                     )
+                    branch_steps.append(step)
+                    approval_results.append(approval)
                 elif ntype == _NODE_END:
                     # Orphan End on an unmerged branch — treat as branch end.
                     branch_steps.append(
@@ -391,6 +536,62 @@ class FlowforgeFlow:
             },
         }
         return step, http_result, failed
+
+
+def _normalize_decision_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise ApplicationError(
+            "Approval payload must be an object",
+            type="InvalidApprovalPayload",
+            non_retryable=True,
+        )
+    decision = str(
+        payload.get("decision") or payload.get("outcome") or ""
+    ).strip().lower()
+    if decision not in _VALID_DECISIONS:
+        raise ApplicationError(
+            f"decision must be one of {sorted(_VALID_DECISIONS)}",
+            type="InvalidApprovalDecision",
+            non_retryable=True,
+        )
+    actor_id = payload.get("actor_id", payload.get("actorId", payload.get("actor")))
+    if not isinstance(actor_id, str) or not actor_id.strip():
+        raise ApplicationError(
+            "actor_id is required",
+            type="InvalidApprovalActor",
+            non_retryable=True,
+        )
+    note = payload.get("note")
+    return {
+        "decision": decision,
+        "actor_id": actor_id.strip(),
+        "note": str(note) if note is not None else None,
+    }
+
+
+def _run_context(ir: dict[str, Any]) -> dict[str, str]:
+    """
+    Resolve tenant/flow pin for inbox projection.
+
+    Prefer IR `_run_context` (tests / start helper), then Workflow memo.
+    """
+    raw = ir.get("_run_context")
+    ctx: dict[str, str] = {}
+    if isinstance(raw, dict):
+        for key in ("tenant_id", "flow_id", "flow_version"):
+            value = raw.get(key)
+            if value is not None:
+                ctx[key] = str(value)
+
+    try:
+        memo = workflow.memo() or {}
+    except Exception:  # pragma: no cover - sandbox edge
+        memo = {}
+    if isinstance(memo, dict):
+        for key in ("tenant_id", "flow_id", "flow_version"):
+            if key not in ctx and memo.get(key) is not None:
+                ctx[key] = str(memo[key])
+    return ctx
 
 
 def _single_out(outgoing: dict[str, list[str]], node_id: str) -> str | None:

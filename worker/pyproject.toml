@@ -5,7 +5,11 @@ description = "Flowforge Temporal Python Worker package"
 requires-python = ">=3.11"
 dependencies = [
   "temporalio>=1.7.0",
-  # Install shared package first: pip install -e ../packages/flowforge-temporal
+  "sqlalchemy>=2.0.36",
+  "psycopg[binary]>=3.2.0",
+  # Install shared packages first:
+  #   pip install -e ../packages/flowforge-temporal
+  #   pip install -e ../packages/flowforge-ir
   # (worker scripts do this automatically.)
 ]
 

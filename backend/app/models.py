@@ -1,9 +1,10 @@
-"""SQLAlchemy models: Flow, FlowVersion, WebhookTrigger, secrets, connectors."""
+"""SQLAlchemy models: Flow, FlowVersion, WebhookTrigger, secrets, connectors, HumanTask."""
 
 from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import (
     Boolean,
@@ -173,3 +174,72 @@ class ConnectorInstance(Base):
         onupdate=func.now(),
         nullable=False,
     )
+
+
+class HumanTask(Base):
+    """Inbox projection row for a HumanApproval await (D1 / T003+T006)."""
+
+    __tablename__ = "human_tasks"
+    __table_args__ = (
+        UniqueConstraint(
+            "workflow_id", "node_id", name="uq_human_tasks_workflow_node"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    tenant_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    workflow_id: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
+    run_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    flow_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    flow_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    node_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    label: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(
+        String(32), nullable=False, server_default="open", index=True
+    )
+    assignees: Mapped[list[Any]] = mapped_column(
+        JSONB, nullable=False, server_default="[]"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    decision: Mapped[ApprovalDecision | None] = relationship(
+        back_populates="human_task",
+        cascade="all, delete-orphan",
+        uselist=False,
+    )
+
+
+class ApprovalDecision(Base):
+    """Audit row: who decided, when, and what (D1 / FR-003)."""
+
+    __tablename__ = "approval_decisions"
+    __table_args__ = (
+        UniqueConstraint("human_task_id", name="uq_approval_decisions_human_task"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    human_task_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("human_tasks.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    actor_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    decision: Mapped[str] = mapped_column(String(32), nullable=False)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    update_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    decided_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    human_task: Mapped[HumanTask] = relationship(back_populates="decision")
+
