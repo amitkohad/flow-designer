@@ -57,7 +57,12 @@ class Flow(Base):
 
 
 class FlowVersion(Base):
-    """Immutable published IR metadata pinned by runs (Search Attributes later)."""
+    """
+    Immutable published IR (Epic H / constitution V).
+
+    Rows are insert-only: content_hash pins the IR; runs reference version + hash
+    via Search Attributes / memo. ORM updates are rejected by publish_gate.
+    """
 
     __tablename__ = "flow_versions"
     __table_args__ = (
