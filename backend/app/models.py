@@ -1,4 +1,4 @@
-"""SQLAlchemy models: Flow, FlowVersion, WebhookTrigger."""
+"""SQLAlchemy models: Flow, FlowVersion, WebhookTrigger, secrets, connectors."""
 
 from __future__ import annotations
 
@@ -110,3 +110,66 @@ class WebhookTrigger(Base):
     )
 
     flow: Mapped[Flow] = relationship(back_populates="webhook_trigger")
+
+
+class SecretRecord(Base):
+    """Encrypted credential blob — SecretRef target for ConnectorInstance / Activities."""
+
+    __tablename__ = "secrets"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "name", name="uq_secrets_tenant_name"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    tenant_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    # Fernet ciphertext only — never plaintext, never Search Attributes.
+    ciphertext: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+
+
+class ConnectorInstance(Base):
+    """Per-tenant installed connector with auth status and optional SecretRef."""
+
+    __tablename__ = "connector_instances"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id", "connector_type", name="uq_connector_instances_tenant_type"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    tenant_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    connector_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    # not_configured | configured | not_required
+    auth_status: Mapped[str] = mapped_column(
+        String(32), nullable=False, server_default="not_configured"
+    )
+    secret_ref: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("secrets.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    # Non-secret display/config only (never credentials).
+    config: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default="{}")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
