@@ -1,7 +1,25 @@
+import { getAuthHeaders } from './auth'
+
 const API_BASE = import.meta.env.VITE_API_BASE ?? 'http://127.0.0.1:8000'
 
 export const DEFAULT_TENANT_ID = 'acme'
 export const WORKSPACE_LABEL = 'Acme Ops'
+
+export class ApiError extends Error {
+  status: number
+  body: string
+
+  constructor(status: number, body: string) {
+    super(body || `HTTP ${status}`)
+    this.name = 'ApiError'
+    this.status = status
+    this.body = body
+  }
+
+  get isForbidden(): boolean {
+    return this.status === 403
+  }
+}
 
 export type FlowStatus = 'draft' | 'published'
 
@@ -49,9 +67,17 @@ export type WebhookTrigger = {
 async function parseJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const detail = await res.text()
-    throw new Error(detail || `HTTP ${res.status}`)
+    throw new ApiError(res.status, detail || `HTTP ${res.status}`)
   }
   return (await res.json()) as T
+}
+
+function withAuth(init: RequestInit = {}): RequestInit {
+  const headers = new Headers(init.headers)
+  const auth = getAuthHeaders()
+  headers.set('X-Flowforge-User', auth['X-Flowforge-User'])
+  headers.set('X-Flowforge-Roles', auth['X-Flowforge-Roles'])
+  return { ...init, headers }
 }
 
 export async function listFlows(options: {
@@ -68,24 +94,27 @@ export async function listFlows(options: {
   if (options.status && options.status !== 'all') {
     params.set('status', options.status)
   }
-  const res = await fetch(`${API_BASE}/api/flows?${params}`)
+  const res = await fetch(`${API_BASE}/api/flows?${params}`, withAuth())
   return parseJson<FlowListItem[]>(res)
 }
 
 export async function createFlow(name = 'Untitled flow'): Promise<FlowDraft> {
-  const res = await fetch(`${API_BASE}/api/flows`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      tenant_id: DEFAULT_TENANT_ID,
-      name,
+  const res = await fetch(
+    `${API_BASE}/api/flows`,
+    withAuth({
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        tenant_id: DEFAULT_TENANT_ID,
+        name,
+      }),
     }),
-  })
+  )
   return parseJson<FlowDraft>(res)
 }
 
 export async function getFlow(flowId: string): Promise<FlowDraft> {
-  const res = await fetch(`${API_BASE}/api/flows/${flowId}`)
+  const res = await fetch(`${API_BASE}/api/flows/${flowId}`, withAuth())
   return parseJson<FlowDraft>(res)
 }
 
@@ -93,11 +122,14 @@ export async function saveDraft(
   flowId: string,
   draft_graph: FlowDraft['draft_graph'],
 ): Promise<FlowDraft> {
-  const res = await fetch(`${API_BASE}/api/flows/${flowId}/draft`, {
-    method: 'PUT',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ draft_graph }),
-  })
+  const res = await fetch(
+    `${API_BASE}/api/flows/${flowId}/draft`,
+    withAuth({
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ draft_graph }),
+    }),
+  )
   return parseJson<FlowDraft>(res)
 }
 
@@ -105,18 +137,24 @@ export async function runNow(
   flowId: string,
   inputs: Record<string, unknown> = {},
 ): Promise<RunStartResult> {
-  const res = await fetch(`${API_BASE}/api/flows/${flowId}/run-now`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ inputs }),
-  })
+  const res = await fetch(
+    `${API_BASE}/api/flows/${flowId}/run-now`,
+    withAuth({
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ inputs }),
+    }),
+  )
   return parseJson<RunStartResult>(res)
 }
 
 export async function getWebhookTrigger(
   flowId: string,
 ): Promise<WebhookTrigger | null> {
-  const res = await fetch(`${API_BASE}/api/flows/${flowId}/triggers/webhook`)
+  const res = await fetch(
+    `${API_BASE}/api/flows/${flowId}/triggers/webhook`,
+    withAuth(),
+  )
   if (res.status === 404) {
     return null
   }
@@ -127,10 +165,43 @@ export async function configureWebhook(
   flowId: string,
   options: { flow_version?: number; rotate_token?: boolean } = {},
 ): Promise<WebhookTrigger> {
-  const res = await fetch(`${API_BASE}/api/flows/${flowId}/triggers/webhook`, {
-    method: 'PUT',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(options),
-  })
+  const res = await fetch(
+    `${API_BASE}/api/flows/${flowId}/triggers/webhook`,
+    withAuth({
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(options),
+    }),
+  )
   return parseJson<WebhookTrigger>(res)
+}
+
+export type ApprovalDecision = 'approve' | 'reject'
+
+export type DecisionResult = {
+  status: 'accepted'
+  task_id: string
+  decision: ApprovalDecision
+  actor: string
+  note: string | null
+}
+
+export async function submitApprovalDecision(options: {
+  taskId?: string
+  decision: ApprovalDecision
+  note?: string
+}): Promise<DecisionResult> {
+  const res = await fetch(
+    `${API_BASE}/api/approvals/decisions`,
+    withAuth({
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        task_id: options.taskId ?? 'demo-approve-vendor',
+        decision: options.decision,
+        note: options.note ?? null,
+      }),
+    }),
+  )
+  return parseJson<DecisionResult>(res)
 }

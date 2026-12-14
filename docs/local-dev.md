@@ -172,8 +172,41 @@ cd backend && source .venv/bin/activate && pytest
 
 Published flows support **Run now** from the Designer toolbar (latest `flow_version` + optional JSON inputs). Configure a webhook under the same toolbar; `POST /api/webhooks/{token}` starts a run pinned to that version.
 
+## Product RBAC v0 (I1)
+
+BFF gates mutate/operate/approve routes using headers (separate from Temporal Cloud auth):
+
+```text
+X-Flowforge-User: priya-shah
+X-Flowforge-Roles: editor,publisher,operator,approver
+```
+
+Roles map to permissions: `editor`→edit drafts, `publisher`→publish, `operator`→run/cancel, `approver`→Submit decision. Unauthorized calls return HTTP **403** with `detail.message=forbidden`.
+
+The SPA defaults to `editor,publisher,operator` (no Approver) so **Approvals → Submit decision** shows **Forbidden**. Override with `VITE_FLOWFORGE_ROLES` or `localStorage.flowforge.roles`.
+
+Example:
+
+```bash
+# Editor cannot publish
+curl -s -o /dev/null -w '%{http_code}\n' -X POST \
+  "http://127.0.0.1:8000/api/flows/$FLOW_ID/publish" \
+  -H 'content-type: application/json' \
+  -H 'X-Flowforge-Roles: editor' \
+  -d '{"changelog":"x"}'
+# 403
+
+# Approvals Submit without Approver → 403
+curl -s -o /dev/null -w '%{http_code}\n' -X POST \
+  http://127.0.0.1:8000/api/approvals/decisions \
+  -H 'content-type: application/json' \
+  -H 'X-Flowforge-Roles: editor,publisher,operator' \
+  -d '{"task_id":"demo-approve-vendor","decision":"approve"}'
+```
+
 ## Out of scope / later
 
 - Full canvas / publish modal UI (Epic H)
-- Split/Merge, Human approval
+- Human approval Temporal Update + inbox projection (Epic D)
 - Schedule triggers (`004`)
+- Audit events + version history UI (I2)

@@ -13,6 +13,7 @@ from flowforge_ir import IrValidationError, compile_draft_to_ir
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.authz import RequireEditDraft, RequireOperateRun, RequirePublish
 from app.db import get_db
 from app.models import Flow, FlowVersion, WebhookTrigger
 from app.run_start import start_pinned_run
@@ -122,7 +123,11 @@ def list_flows(
 
 
 @router.post("", response_model=FlowDraftOut, status_code=status.HTTP_201_CREATED)
-def create_flow(body: FlowCreate, db: Session = Depends(get_db)) -> FlowDraftOut:
+def create_flow(
+    body: FlowCreate,
+    _principal: RequireEditDraft,
+    db: Session = Depends(get_db),
+) -> FlowDraftOut:
     draft = body.draft_graph if body.draft_graph else dict(EMPTY_DRAFT)
     flow = Flow(
         tenant_id=body.tenant_id,
@@ -146,7 +151,10 @@ def get_flow(flow_id: uuid.UUID, db: Session = Depends(get_db)) -> FlowDraftOut:
 
 @router.put("/{flow_id}/draft", response_model=FlowDraftOut)
 def save_draft(
-    flow_id: uuid.UUID, body: DraftGraphUpdate, db: Session = Depends(get_db)
+    flow_id: uuid.UUID,
+    body: DraftGraphUpdate,
+    _principal: RequireEditDraft,
+    db: Session = Depends(get_db),
 ) -> FlowDraftOut:
     flow = db.get(Flow, flow_id)
     if flow is None:
@@ -166,6 +174,7 @@ def save_draft(
 )
 def publish_flow(
     flow_id: uuid.UUID,
+    _principal: RequirePublish,
     body: PublishBody | None = None,
     db: Session = Depends(get_db),
 ) -> FlowVersion:
@@ -235,6 +244,7 @@ def get_flow_version(
 async def start_published_run(
     flow_id: uuid.UUID,
     version: int,
+    _principal: RequireOperateRun,
     body: StartPublishedRunBody | None = None,
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
@@ -271,6 +281,7 @@ async def start_published_run(
 )
 async def run_now(
     flow_id: uuid.UUID,
+    _principal: RequireOperateRun,
     body: RunNowBody | None = None,
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:

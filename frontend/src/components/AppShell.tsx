@@ -38,7 +38,7 @@ export function AppShell() {
           </span>
           <div>
             <p className="user-name">Priya Shah</p>
-            <p className="user-role">Ops builder</p>
+            <p className="user-role">Editor · Publisher · Operator</p>
           </div>
         </div>
       </aside>
