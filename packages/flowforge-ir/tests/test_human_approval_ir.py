@@ -73,3 +73,54 @@ def test_reject_missing_assignees() -> None:
     with pytest.raises(IrValidationError) as exc:
         compile_draft_to_ir(draft)
     assert any("at least one assignee" in e for e in exc.value.errors)
+
+
+def test_compile_approve_reject_dual_outs() -> None:
+    draft = {
+        "nodes": [
+            {"id": "n1", "type": "Manual"},
+            {
+                "id": "n2",
+                "type": "HumanApproval",
+                "data": {"label": "Approve vendor", "assignees": ["ops@acme.test"]},
+            },
+            {"id": "n3", "type": "End"},
+            {"id": "n4", "type": "End"},
+        ],
+        "edges": [
+            {"source": "n1", "target": "n2"},
+            {"source": "n2", "target": "n3", "path_label": "approve"},
+            {"source": "n2", "target": "n4", "path_label": "reject"},
+        ],
+    }
+    ir = compile_draft_to_ir(draft)
+    assert validate_canvas_graph(ir) == []
+    labels = {
+        (e["target"], e.get("path_label"))
+        for e in ir["edges"]
+        if e["source"] == "n2"
+    }
+    assert labels == {("n3", "approve"), ("n4", "reject")}
+
+
+def test_reject_dual_outs_without_labels() -> None:
+    draft = {
+        "nodes": [
+            {"id": "n1", "type": "Manual"},
+            {
+                "id": "n2",
+                "type": "HumanApproval",
+                "data": {"assignees": ["ops@acme.test"]},
+            },
+            {"id": "n3", "type": "End"},
+            {"id": "n4", "type": "End"},
+        ],
+        "edges": [
+            {"source": "n1", "target": "n2"},
+            {"source": "n2", "target": "n3"},
+            {"source": "n2", "target": "n4"},
+        ],
+    }
+    with pytest.raises(IrValidationError) as exc:
+        compile_draft_to_ir(draft)
+    assert any("approve and reject" in e for e in exc.value.errors)

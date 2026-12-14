@@ -91,3 +91,60 @@ def validate_human_approval_config(node_id: str, cfg: dict[str, Any]) -> list[st
             f"HumanApproval node '{node_id}' requires a non-empty update_name"
         )
     return errors
+
+
+def normalize_decision_path_label(raw: Any) -> str | None:
+    """Map edge path_label to approve|reject when present."""
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    key = raw.strip().lower().replace(" ", "").replace("-", "_")
+    if key in {"approve", "approved", "approval", "path_approve", "yes"}:
+        return DECISION_APPROVE
+    if key in {"reject", "rejected", "rejection", "path_reject", "no", "deny"}:
+        return DECISION_REJECT
+    return None
+
+
+def validate_human_approval_edges(
+    node_id: str,
+    *,
+    outbound: list[tuple[str, Any]],
+) -> list[str]:
+    """
+    HumanApproval may have 1 outbound (both decisions) or 2 labeled outs.
+
+    When two outs exist, path_label must resolve to approve and reject.
+    """
+    errors: list[str] = []
+    if len(outbound) < 1 or len(outbound) > 2:
+        errors.append(
+            f"HumanApproval node '{node_id}' must have 1 or 2 outgoing edges "
+            f"(found {len(outbound)})"
+        )
+        return errors
+    if len(outbound) == 1:
+        return errors
+
+    labels = [normalize_decision_path_label(label) for _, label in outbound]
+    if set(labels) != {DECISION_APPROVE, DECISION_REJECT}:
+        errors.append(
+            f"HumanApproval node '{node_id}' with two outs requires path_label "
+            "approve and reject (one each)"
+        )
+    return errors
+
+
+def next_node_for_decision(
+    outbound: list[tuple[str, Any]],
+    decision: str,
+) -> str | None:
+    """Pick the next node id for an approve/reject decision."""
+    if not outbound:
+        return None
+    if len(outbound) == 1:
+        return outbound[0][0]
+    wanted = str(decision).strip().lower()
+    for target, label in outbound:
+        if normalize_decision_path_label(label) == wanted:
+            return target
+    return None

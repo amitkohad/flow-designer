@@ -7,9 +7,12 @@ from flowforge_ir.human_approval import (
     DECISION_APPROVE,
     DECISION_REJECT,
     VALID_DECISIONS,
+    next_node_for_decision,
     normalize_assignees,
+    normalize_decision_path_label,
     normalize_human_approval_config,
     validate_human_approval_config,
+    validate_human_approval_edges,
 )
 from flowforge_ir.join_policy import JOIN_MODES, normalize_join_policy
 from flowforge_ir.schema import (
@@ -63,11 +66,14 @@ __all__ = [
     "IrValidationError",
     "compile_draft_to_ir",
     "content_hash_for_ir",
+    "next_node_for_decision",
     "normalize_assignees",
+    "normalize_decision_path_label",
     "normalize_human_approval_config",
     "normalize_join_policy",
     "serialize_canvas_draft",
     "validate_canvas_graph",
     "validate_human_approval_config",
+    "validate_human_approval_edges",
     "validate_linear_graph",
 ]

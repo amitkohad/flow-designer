@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from flowforge_ir.human_approval import validate_human_approval_config
+from flowforge_ir.human_approval import (
+    validate_human_approval_config,
+    validate_human_approval_edges,
+)
 from flowforge_ir.join_policy import JOIN_MODES, normalize_join_policy
 from flowforge_ir.schema import (
     CANVAS_NODE_TYPES,
@@ -339,11 +342,20 @@ def validate_canvas_graph(graph: dict[str, Any]) -> list[str]:
                 errors.append(
                     f"HumanApproval node '{node_id}' requires an incoming edge"
                 )
-            if len(outs) != 1:
-                errors.append(
-                    f"HumanApproval node '{node_id}' must have exactly one "
-                    f"outgoing edge (found {len(outs)})"
-                )
+            outbound: list[tuple[str, Any]] = []
+            for edge in raw_edges:
+                if not isinstance(edge, dict):
+                    continue
+                if edge.get("source") != node_id:
+                    continue
+                target = edge.get("target")
+                if not isinstance(target, str):
+                    continue
+                label = edge.get("path_label", edge.get("pathLabel"))
+                outbound.append((target, label))
+            errors.extend(
+                validate_human_approval_edges(node_id, outbound=outbound)
+            )
             errors.extend(validate_human_approval_config(node_id, cfg))
         else:
             # Other canvas types: single in / single out.
