@@ -107,6 +107,29 @@ curl -s "http://127.0.0.1:8000/api/runs/wf-id-here"
 
 SPA: open [http://127.0.0.1:5173/runs](http://127.0.0.1:5173/runs), filter by FlowId, open a row for Describe state.
 
+## Run detail timeline + Cancel/Terminate (F2)
+
+Open a run detail page for step timeline (IR cursor + Activity history), event-history slice, and Operator Cancel/Terminate (confirm dialogs):
+
+```bash
+# Authoritative detail includes timeline + history_events
+curl -s "http://127.0.0.1:8000/api/runs/$WF_ID?run_id=$RUN_ID" \
+  -H "X-Flowforge-Roles: operator"
+
+# Cancel / Terminate (requires operator role)
+curl -s -X POST "http://127.0.0.1:8000/api/runs/$WF_ID/cancel" \
+  -H "content-type: application/json" \
+  -H "X-Flowforge-User: priya" \
+  -H "X-Flowforge-Roles: operator" \
+  -d '{"reason":"stuck","run_id":"'"$RUN_ID"'"}'
+
+curl -s -X POST "http://127.0.0.1:8000/api/runs/$WF_ID/terminate" \
+  -H "content-type: application/json" \
+  -H "X-Flowforge-User: priya" \
+  -H "X-Flowforge-Roles: operator" \
+  -d '{"reason":"force","run_id":"'"$RUN_ID"'"}'
+```
+
 ## Immutable FlowVersion publish + pinned run (B2 / H1)
 
 Draft a Manual → HTTP → End graph, publish (validation gate + content hash), then start a run pinned to that version. Publishing vN+1 never mutates prior versions — in-flight runs stay on their pinned IR.

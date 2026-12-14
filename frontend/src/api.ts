@@ -382,6 +382,28 @@ export type RunsListResponse = {
   consistency_note: string
 }
 
+export type TimelineStep = {
+  id: string
+  kind: string
+  title: string
+  status: string
+  started_at: string | null
+  completed_at: string | null
+  parallel_group: string | null
+  activity_name: string | null
+  activity_id: string | null
+  error: string | null
+  detail: Record<string, unknown>
+  event_ids: number[]
+}
+
+export type HistoryEventSlice = {
+  event_id: number
+  event_type: string
+  event_time: string | null
+  summary: Record<string, unknown>
+}
+
 export type RunDetail = {
   workflow_id: string
   run_id: string
@@ -397,6 +419,21 @@ export type RunDetail = {
   search_attributes: Record<string, string>
   source: 'describe'
   consistency_note: string
+  timeline: TimelineStep[]
+  timeline_source: string | null
+  parallel_groups: string[]
+  history_events: HistoryEventSlice[]
+  can_cancel: boolean
+  can_terminate: boolean
+}
+
+export type RunActionResult = {
+  status: string
+  workflow_id: string
+  run_id: string | null
+  actor: string
+  reason: string | null
+  action: 'cancel' | 'terminate'
 }
 
 export async function listRuns(options: {
@@ -531,4 +568,40 @@ export async function createSchedule(
     }),
   )
   return parseJson<ScheduleRecord>(res)
+}
+
+export async function cancelRun(
+  workflowId: string,
+  options: { runId?: string; reason?: string } = {},
+): Promise<RunActionResult> {
+  const res = await fetch(
+    `${API_BASE}/api/runs/${encodeURIComponent(workflowId)}/cancel`,
+    withAuth({
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        run_id: options.runId ?? null,
+        reason: options.reason ?? null,
+      }),
+    }),
+  )
+  return parseJson<RunActionResult>(res)
+}
+
+export async function terminateRun(
+  workflowId: string,
+  options: { runId?: string; reason?: string } = {},
+): Promise<RunActionResult> {
+  const res = await fetch(
+    `${API_BASE}/api/runs/${encodeURIComponent(workflowId)}/terminate`,
+    withAuth({
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        run_id: options.runId ?? null,
+        reason: options.reason ?? null,
+      }),
+    }),
+  )
+  return parseJson<RunActionResult>(res)
 }

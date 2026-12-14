@@ -39,6 +39,7 @@ Details: [docs/local-dev.md](docs/local-dev.md).
 - Interpreter start (A4): `POST /api/workflows/start` with TenantId/FlowId/FlowVersion SAs + Fairness key = tenant
 - Linear IR publish (B2): `POST /api/flows/{id}/publish` then `POST /api/flows/{id}/versions/{n}/runs`
 - Runs Visibility (F1): `GET /api/runs?flow_id=` (eventually consistent) · `GET /api/runs/{workflow_id}` Describe · SPA `/runs`
+- Run detail timeline + Cancel/Terminate (F2): history/IR timeline · event slice · Operator confirm actions
 - Product RBAC v0 (I1): `X-Flowforge-Roles` gates edit/publish/operate/approve (`POST /api/approvals/decisions`)
 
 ## Stack constraints
