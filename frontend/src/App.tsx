@@ -4,6 +4,8 @@ import { ApprovalsPage } from './pages/ApprovalsPage'
 import { ConnectorsCatalog } from './pages/ConnectorsCatalog'
 import { DesignerShell } from './pages/DesignerShell'
 import { FlowsHome } from './pages/FlowsHome'
+import { RunDetailPage } from './pages/RunDetail'
+import { RunsHome } from './pages/RunsHome'
 import { StubPage } from './pages/StubPage'
 
 export default function App() {
@@ -13,15 +15,8 @@ export default function App() {
         <Route index element={<Navigate to="/flows" replace />} />
         <Route path="flows" element={<FlowsHome />} />
         <Route path="flows/:flowId" element={<DesignerShell />} />
-        <Route
-          path="runs"
-          element={
-            <StubPage
-              title="Runs"
-              blurb="Temporal Visibility browser arrives with Cap #2 run detail."
-            />
-          }
-        />
+        <Route path="runs" element={<RunsHome />} />
+        <Route path="runs/:workflowId" element={<RunDetailPage />} />
         <Route path="approvals" element={<ApprovalsPage />} />
         <Route
           path="schedules"

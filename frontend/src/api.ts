@@ -279,3 +279,88 @@ export async function clearConnectorCredentials(
   )
   return parseJson<ConnectorCatalogItem>(res)
 }
+
+export type RunListItem = {
+  workflow_id: string
+  run_id: string
+  workflow_type: string
+  status: string | null
+  start_time: string | null
+  close_time: string | null
+  task_queue: string
+  tenant_id: string | null
+  flow_id: string | null
+  flow_version: string | null
+  source: 'visibility'
+}
+
+export type RunsListResponse = {
+  items: RunListItem[]
+  query: {
+    tenant_id: string
+    flow_id: string | null
+    flow_version: string | null
+    status: string | null
+    limit: number
+  }
+  consistency_note: string
+}
+
+export type RunDetail = {
+  workflow_id: string
+  run_id: string
+  workflow_type: string
+  status: string | null
+  start_time: string | null
+  close_time: string | null
+  task_queue: string
+  history_length: number
+  tenant_id: string | null
+  flow_id: string | null
+  flow_version: string | null
+  search_attributes: Record<string, string>
+  source: 'describe'
+  consistency_note: string
+}
+
+export async function listRuns(options: {
+  tenantId?: string
+  flowId?: string
+  flowVersion?: string
+  status?: string
+  limit?: number
+}): Promise<RunsListResponse> {
+  const params = new URLSearchParams({
+    tenant_id: options.tenantId ?? DEFAULT_TENANT_ID,
+  })
+  if (options.flowId?.trim()) {
+    params.set('flow_id', options.flowId.trim())
+  }
+  if (options.flowVersion?.trim()) {
+    params.set('flow_version', options.flowVersion.trim())
+  }
+  if (options.status?.trim()) {
+    params.set('status', options.status.trim())
+  }
+  if (options.limit != null) {
+    params.set('limit', String(options.limit))
+  }
+  const res = await fetch(`${API_BASE}/api/runs?${params}`, withAuth())
+  return parseJson<RunsListResponse>(res)
+}
+
+export async function getRun(
+  workflowId: string,
+  runId?: string,
+): Promise<RunDetail> {
+  const params = new URLSearchParams()
+  if (runId) {
+    params.set('run_id', runId)
+  }
+  const qs = params.toString()
+  const res = await fetch(
+    `${API_BASE}/api/runs/${encodeURIComponent(workflowId)}${qs ? `?${qs}` : ''}`,
+    withAuth(),
+  )
+  return parseJson<RunDetail>(res)
+}

@@ -129,3 +129,41 @@ class ConfigureConnectorBody(BaseModel):
     credentials: dict[str, str] = Field(default_factory=dict)
     config: dict[str, Any] = Field(default_factory=dict)
 
+
+class RunListItem(BaseModel):
+    """Visibility-backed run row (eventually consistent)."""
+
+    workflow_id: str
+    run_id: str
+    workflow_type: str
+    status: str | None
+    start_time: datetime | None
+    close_time: datetime | None
+    task_queue: str
+    tenant_id: str | None
+    flow_id: str | None
+    flow_version: str | None
+    source: Literal["visibility"] = "visibility"
+
+
+class RunDetail(BaseModel):
+    """Authoritative run snapshot from Describe (not Visibility)."""
+
+    workflow_id: str
+    run_id: str
+    workflow_type: str
+    status: str | None
+    start_time: datetime | None
+    close_time: datetime | None
+    task_queue: str
+    history_length: int
+    tenant_id: str | None
+    flow_id: str | None
+    flow_version: str | None
+    search_attributes: dict[str, str]
+    source: Literal["describe"] = "describe"
+    consistency_note: str = (
+        "Authoritative state from DescribeWorkflowExecution. "
+        "The Runs list is eventually consistent via Visibility."
+    )
+
