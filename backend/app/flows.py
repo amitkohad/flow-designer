@@ -1,4 +1,4 @@
-"""Flow draft CRUD, Flows home, publish gate, Run now, and webhook config (B1–B3)."""
+"""Flow draft CRUD, Flows home, publish gate, Run now, webhook, history (B1–B3, I2)."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from flowforge_ir import IrValidationError, compile_draft_to_ir
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.audit import ACTION_PUBLISH, record_audit
 from app.authz import RequireEditDraft, RequireOperateRun, RequirePublish
 from app.db import get_db
 from app.models import Flow, FlowVersion, WebhookTrigger
@@ -23,6 +24,7 @@ from app.schemas import (
     FlowCreate,
     FlowDraftOut,
     FlowListItem,
+    FlowVersionHistoryItem,
     FlowVersionOut,
     PublishBody,
     RunNowBody,
@@ -39,6 +41,18 @@ def _latest_version_number(db: Session, flow_id: uuid.UUID) -> int | None:
     return db.scalar(
         select(func.max(FlowVersion.version)).where(FlowVersion.flow_id == flow_id)
     )
+
+
+def _require_flow(
+    db: Session, flow_id: uuid.UUID, tenant_id: str | None = None
+) -> Flow:
+    """Load a flow; when tenant_id is set, cross-tenant ids look like not found."""
+    flow = db.get(Flow, flow_id)
+    if flow is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Flow not found")
+    if tenant_id is not None and flow.tenant_id != tenant_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Flow not found")
+    return flow
 
 
 def _flow_draft_out(db: Session, flow: Flow) -> FlowDraftOut:
@@ -142,10 +156,12 @@ def create_flow(
 
 
 @router.get("/{flow_id}", response_model=FlowDraftOut)
-def get_flow(flow_id: uuid.UUID, db: Session = Depends(get_db)) -> FlowDraftOut:
-    flow = db.get(Flow, flow_id)
-    if flow is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Flow not found")
+def get_flow(
+    flow_id: uuid.UUID,
+    tenant_id: str = Query(min_length=1, max_length=128),
+    db: Session = Depends(get_db),
+) -> FlowDraftOut:
+    flow = _require_flow(db, flow_id, tenant_id)
     return _flow_draft_out(db, flow)
 
 
@@ -154,11 +170,10 @@ def save_draft(
     flow_id: uuid.UUID,
     body: DraftGraphUpdate,
     _principal: RequireEditDraft,
+    tenant_id: str = Query(min_length=1, max_length=128),
     db: Session = Depends(get_db),
 ) -> FlowDraftOut:
-    flow = db.get(Flow, flow_id)
-    if flow is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Flow not found")
+    flow = _require_flow(db, flow_id, tenant_id)
     # Assign a copy so JSONB mutations are detected as changed.
     flow.draft_graph = dict(body.draft_graph)
     db.add(flow)
@@ -174,18 +189,17 @@ def save_draft(
 )
 def publish_flow(
     flow_id: uuid.UUID,
-    _principal: RequirePublish,
+    principal: RequirePublish,
     body: PublishBody | None = None,
+    tenant_id: str = Query(min_length=1, max_length=128),
     db: Session = Depends(get_db),
 ) -> FlowVersion:
     """
     Validate draft as linear IR and persist an immutable FlowVersion (T013).
 
-    Full Epic H publish UX stays minimal — this is the B2 validation gate.
+    Writes a publish audit event (I2 / T003). Full Epic H publish UX stays minimal.
     """
-    flow = db.get(Flow, flow_id)
-    if flow is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Flow not found")
+    flow = _require_flow(db, flow_id, tenant_id)
 
     try:
         ir = compile_draft_to_ir(flow.draft_graph or {})
@@ -213,17 +227,57 @@ def publish_flow(
         ir=ir,
         content_hash=content_hash,
         changelog=changelog,
+        published_by=principal.user_id,
     )
     db.add(version)
+    record_audit(
+        db,
+        tenant_id=flow.tenant_id,
+        action=ACTION_PUBLISH,
+        actor=principal.user_id,
+        flow_id=flow.id,
+        resource_type="flow_version",
+        resource_id=str(version_number),
+        detail={"changelog": changelog, "content_hash": content_hash},
+    )
     db.commit()
     db.refresh(version)
     return version
 
 
+@router.get("/{flow_id}/versions", response_model=list[FlowVersionHistoryItem])
+def list_flow_versions(
+    flow_id: uuid.UUID,
+    tenant_id: str = Query(min_length=1, max_length=128),
+    db: Session = Depends(get_db),
+) -> list[FlowVersionHistoryItem]:
+    """Version history: prior flow_versions with changelog + actor (I2 / US2)."""
+    _require_flow(db, flow_id, tenant_id)
+    rows = db.scalars(
+        select(FlowVersion)
+        .where(FlowVersion.flow_id == flow_id)
+        .order_by(FlowVersion.version.desc())
+    ).all()
+    return [
+        FlowVersionHistoryItem(
+            version=row.version,
+            changelog=row.changelog,
+            published_by=row.published_by,
+            published_at=row.published_at,
+            content_hash=row.content_hash,
+        )
+        for row in rows
+    ]
+
+
 @router.get("/{flow_id}/versions/{version}", response_model=FlowVersionOut)
 def get_flow_version(
-    flow_id: uuid.UUID, version: int, db: Session = Depends(get_db)
+    flow_id: uuid.UUID,
+    version: int,
+    tenant_id: str = Query(min_length=1, max_length=128),
+    db: Session = Depends(get_db),
 ) -> FlowVersion:
+    _require_flow(db, flow_id, tenant_id)
     row = db.scalar(
         select(FlowVersion).where(
             FlowVersion.flow_id == flow_id,
@@ -246,12 +300,11 @@ async def start_published_run(
     version: int,
     _principal: RequireOperateRun,
     body: StartPublishedRunBody | None = None,
+    tenant_id: str = Query(min_length=1, max_length=128),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """Start FlowforgeFlow pinned to an immutable published version (B2 AC2)."""
-    flow = db.get(Flow, flow_id)
-    if flow is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Flow not found")
+    flow = _require_flow(db, flow_id, tenant_id)
 
     row = db.scalar(
         select(FlowVersion).where(
@@ -283,14 +336,13 @@ async def run_now(
     flow_id: uuid.UUID,
     _principal: RequireOperateRun,
     body: RunNowBody | None = None,
+    tenant_id: str = Query(min_length=1, max_length=128),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """
     Manual Run now (US3 / T014): start the latest published version with inputs.
     """
-    flow = db.get(Flow, flow_id)
-    if flow is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Flow not found")
+    flow = _require_flow(db, flow_id, tenant_id)
 
     latest = db.scalar(
         select(FlowVersion)
@@ -317,11 +369,11 @@ async def run_now(
 
 @router.get("/{flow_id}/triggers/webhook", response_model=WebhookTriggerOut)
 def get_webhook_trigger(
-    flow_id: uuid.UUID, db: Session = Depends(get_db)
+    flow_id: uuid.UUID,
+    tenant_id: str = Query(min_length=1, max_length=128),
+    db: Session = Depends(get_db),
 ) -> WebhookTriggerOut:
-    flow = db.get(Flow, flow_id)
-    if flow is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Flow not found")
+    _require_flow(db, flow_id, tenant_id)
     row = db.scalar(select(WebhookTrigger).where(WebhookTrigger.flow_id == flow_id))
     if row is None:
         raise HTTPException(
@@ -334,14 +386,13 @@ def get_webhook_trigger(
 def configure_webhook_trigger(
     flow_id: uuid.UUID,
     body: ConfigureWebhookBody | None = None,
+    tenant_id: str = Query(min_length=1, max_length=128),
     db: Session = Depends(get_db),
 ) -> WebhookTriggerOut:
     """
     Configure (or update) an inbound webhook pinned to a published flow_version.
     """
-    flow = db.get(Flow, flow_id)
-    if flow is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Flow not found")
+    _require_flow(db, flow_id, tenant_id)
 
     cfg = body or ConfigureWebhookBody()
     if cfg.flow_version is not None:

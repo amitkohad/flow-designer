@@ -36,7 +36,7 @@ def _publish_nightly(client: TestClient) -> tuple[str, int]:
     )
     assert create.status_code == 201, create.text
     flow_id = create.json()["id"]
-    publish = client.post(f"/api/flows/{flow_id}/publish", json={"changelog": "v1 nightly"})
+    publish = client.post(f"/api/flows/{flow_id}/publish?tenant_id=acme", json={"changelog": "v1 nightly"})
     assert publish.status_code == 201, publish.text
     return flow_id, publish.json()["version"]
 

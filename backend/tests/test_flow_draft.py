@@ -40,11 +40,11 @@ def test_draft_save_reload_round_trips_graph_json(
     assert create.status_code == 201
     flow_id = create.json()["id"]
 
-    save = client.put(f"/api/flows/{flow_id}/draft", json={"draft_graph": sample_graph})
+    save = client.put(f"/api/flows/{flow_id}/draft?tenant_id=acme", json={"draft_graph": sample_graph})
     assert save.status_code == 200
     assert save.json()["draft_graph"] == sample_graph
 
-    reload_ = client.get(f"/api/flows/{flow_id}")
+    reload_ = client.get(f"/api/flows/{flow_id}?tenant_id=acme")
     assert reload_.status_code == 200
     assert reload_.json()["draft_graph"] == sample_graph
     # Exact JSON text equality (key order preserved via JSONB round-trip of dict).
@@ -95,7 +95,7 @@ def test_flow_version_stores_immutable_ir_metadata(migrated_database: str) -> No
 def test_save_draft_missing_flow_returns_404(client: TestClient) -> None:
     missing = uuid.uuid4()
     response = client.put(
-        f"/api/flows/{missing}/draft",
+        f"/api/flows/{missing}/draft?tenant_id=acme",
         json={"draft_graph": {"nodes": [], "edges": []}},
     )
     assert response.status_code == 404

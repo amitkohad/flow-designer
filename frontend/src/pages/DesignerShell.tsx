@@ -2,10 +2,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   type FlowDraft,
+  type FlowVersionHistoryItem,
   type WebhookTrigger,
   configureWebhook,
   getFlow,
   getWebhookTrigger,
+  listFlowVersions,
+  publishFlow,
   runNow,
   saveDraft,
 } from '../api'
@@ -48,6 +51,10 @@ export function DesignerShell() {
   const [inputsText, setInputsText] = useState('{\n  \n}')
   const [webhook, setWebhook] = useState<WebhookTrigger | null>(null)
   const [webhookBusy, setWebhookBusy] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [history, setHistory] = useState<FlowVersionHistoryItem[] | null>(null)
+  const [historyError, setHistoryError] = useState<string | null>(null)
+  const [publishing, setPublishing] = useState(false)
 
   useEffect(() => {
     if (!flowId) {
@@ -187,9 +194,59 @@ export function DesignerShell() {
     }
   }
 
+  async function onPublish() {
+    if (!flowId || flowId.startsWith('demo')) {
+      return
+    }
+    setPublishing(true)
+    setError(null)
+    try {
+      const next = await publishFlow(
+        flowId,
+        `Published from Designer · ${new Date().toISOString()}`,
+      )
+      setFlow((prev) =>
+        prev ? { ...prev, latest_version: next.version } : prev,
+      )
+      if (historyOpen) {
+        const rows = await listFlowVersions(flowId)
+        setHistory(rows)
+      }
+      setSavedHint(`Published v${next.version}`)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Publish failed')
+    } finally {
+      setPublishing(false)
+    }
+  }
+
+  async function onToggleHistory() {
+    if (!flowId || flowId.startsWith('demo')) {
+      setHistoryOpen((open) => !open)
+      setHistory([])
+      return
+    }
+    const nextOpen = !historyOpen
+    setHistoryOpen(nextOpen)
+    if (!nextOpen) {
+      return
+    }
+    setHistoryError(null)
+    try {
+      const rows = await listFlowVersions(flowId)
+      setHistory(rows)
+    } catch (err: unknown) {
+      setHistory([])
+      setHistoryError(
+        err instanceof Error ? err.message : 'Failed to load version history',
+      )
+    }
+  }
+
   const published = flow?.latest_version != null
   const nodeCount = useMemo(() => graph?.nodes.length ?? 0, [graph])
   const edgeCount = useMemo(() => graph?.edges.length ?? 0, [graph])
+  const isDemo = Boolean(flowId?.startsWith('demo'))
 
   return (
     <main className="designer-shell" data-testid="designer-shell">
@@ -209,15 +266,33 @@ export function DesignerShell() {
             type="button"
             className="btn-secondary"
             onClick={() => void onSaveDraft()}
-            disabled={!flow || !graph || saving}
+            disabled={!flow || !graph || saving || isDemo}
           >
             {saving ? 'Saving…' : 'Save draft'}
           </button>
           <button
             type="button"
+            className="btn-secondary"
+            onClick={() => void onPublish()}
+            disabled={!flow || !graph || publishing || isDemo}
+            title="Create immutable flow_version (publisher role)"
+          >
+            {publishing ? 'Publishing…' : 'Publish'}
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => void onToggleHistory()}
+            disabled={!flow}
+            aria-expanded={historyOpen}
+          >
+            {historyOpen ? 'Hide history' : 'Version history'}
+          </button>
+          <button
+            type="button"
             className="btn-run-now"
             onClick={() => void onRunNow()}
-            disabled={!flow || !published || running}
+            disabled={!flow || !published || running || isDemo}
             title={
               published
                 ? `Start published v${flow?.latest_version}`
@@ -228,6 +303,39 @@ export function DesignerShell() {
           </button>
         </div>
       </div>
+
+      {historyOpen ? (
+        <section className="version-history" aria-label="Version history">
+          <h2>Version history</h2>
+          <p className="version-history-lede">
+            Prior immutable flow versions with changelog and publisher.
+          </p>
+          {historyError ? (
+            <p className="designer-error" role="alert">
+              {historyError}
+            </p>
+          ) : null}
+          {history && history.length === 0 && !historyError ? (
+            <p className="version-history-empty">No published versions yet.</p>
+          ) : null}
+          {history && history.length > 0 ? (
+            <ol className="version-history-list">
+              {history.map((row) => (
+                <li key={row.version}>
+                  <span className="vh-version">v{row.version}</span>
+                  <span className="vh-meta">
+                    {row.published_by ?? 'unknown'} ·{' '}
+                    {new Date(row.published_at).toLocaleString()}
+                  </span>
+                  <span className="vh-changelog">
+                    {row.changelog?.trim() || 'No changelog'}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          ) : null}
+        </section>
+      ) : null}
 
       {error ? (
         <p className="designer-error" role="alert">

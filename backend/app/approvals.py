@@ -1,4 +1,4 @@
-"""Approvals inbox projection (D1) + decision gate RBAC stub (I1)."""
+"""Approvals inbox (D1) + decision gate RBAC (I1) + approval audit (I2)."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
+from app.audit import ACTION_APPROVAL, record_audit
 from app.authz import RequireApprove
 from app.db import get_db
 from app.models import HumanTask
@@ -27,6 +28,8 @@ class DecisionBody(BaseModel):
         max_length=128,
         description="Inbox task id (Epic D projection); demo id allowed for RBAC stubs.",
     )
+    tenant_id: str = Field(default="acme", min_length=1, max_length=128)
+    flow_id: str | None = Field(default=None, max_length=64)
 
 
 class DecisionOut(BaseModel):
@@ -91,12 +94,32 @@ def get_approval(task_id: str, db: Session = Depends(get_db)) -> HumanTask:
 def submit_decision(
     body: DecisionBody,
     principal: RequireApprove,
+    db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """
     Submit an approval decision.
 
-    I1: enforces Approver role (403 when missing). D2 wires Temporal Update.
+    I1: Approver role required. I2: writes audit who/when. D2 wires Temporal Update.
     """
+    flow_uuid = None
+    if body.flow_id:
+        try:
+            flow_uuid = uuid.UUID(body.flow_id)
+        except ValueError:
+            flow_uuid = None
+
+    record_audit(
+        db,
+        tenant_id=body.tenant_id,
+        action=ACTION_APPROVAL,
+        actor=principal.user_id,
+        flow_id=flow_uuid,
+        resource_type="approval_task",
+        resource_id=body.task_id,
+        detail={"decision": body.decision, "note": body.note},
+    )
+    db.commit()
+
     return {
         "status": "accepted",
         "task_id": body.task_id,

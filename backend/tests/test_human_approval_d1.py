@@ -42,7 +42,7 @@ def test_publish_human_approval_ir_with_assignees(client: TestClient) -> None:
     assert create.status_code == 201
     flow_id = create.json()["id"]
 
-    publish = client.post(f"/api/flows/{flow_id}/publish", json={"changelog": "d1"})
+    publish = client.post(f"/api/flows/{flow_id}/publish?tenant_id=acme", json={"changelog": "d1"})
     assert publish.status_code == 201, publish.text
     human = next(n for n in publish.json()["ir"]["nodes"] if n["type"] == "HumanApproval")
     assert human["config"]["assignees"] == ["finance@acme.test", "ops@acme.test"]
@@ -57,7 +57,7 @@ def test_publish_rejects_human_approval_without_assignees(client: TestClient) ->
         json={"tenant_id": "acme", "name": "Broken approval", "draft_graph": draft},
     )
     flow_id = create.json()["id"]
-    publish = client.post(f"/api/flows/{flow_id}/publish", json={})
+    publish = client.post(f"/api/flows/{flow_id}/publish?tenant_id=acme", json={})
     assert publish.status_code == 422
     errors = publish.json()["detail"]["errors"]
     assert any("assignee" in e.lower() for e in errors)
