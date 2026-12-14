@@ -107,9 +107,9 @@ curl -s "http://127.0.0.1:8000/api/runs/wf-id-here"
 
 SPA: open [http://127.0.0.1:5173/runs](http://127.0.0.1:5173/runs), filter by FlowId, open a row for Describe state.
 
-## Linear IR publish + pinned run (B2)
+## Immutable FlowVersion publish + pinned run (B2 / H1)
 
-Draft a Manual → HTTP → End graph, publish (validation gate), then start a run pinned to that version:
+Draft a Manual → HTTP → End graph, publish (validation gate + content hash), then start a run pinned to that version. Publishing vN+1 never mutates prior versions — in-flight runs stay on their pinned IR.
 
 ```bash
 FLOW_ID=$(curl -s -X POST http://127.0.0.1:8000/api/flows \

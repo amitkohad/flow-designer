@@ -1,15 +1,13 @@
-"""Flow draft CRUD, Flows home, publish gate, Run now, webhook, history (B1–B3, I2)."""
+"""Flow draft CRUD, Flows home, publish gate, Run now, webhook, history (B1–B3, H1, I2)."""
 
 from __future__ import annotations
 
-import hashlib
-import json
 import secrets
 import uuid
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from flowforge_ir import IrValidationError, compile_draft_to_ir
+from flowforge_ir import IrValidationError
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -17,6 +15,7 @@ from app.audit import ACTION_PUBLISH, record_audit
 from app.authz import RequireEditDraft, RequireOperateRun, RequirePublish
 from app.db import get_db
 from app.models import Flow, FlowVersion, WebhookTrigger
+from app.publish_gate import publish_flow_version
 from app.run_start import start_pinned_run
 from app.schemas import (
     ConfigureWebhookBody,
@@ -195,41 +194,33 @@ def publish_flow(
     db: Session = Depends(get_db),
 ) -> FlowVersion:
     """
-    Validate draft as linear IR and persist an immutable FlowVersion (T013).
+    H1 / 010 T001+T003: validation gate then immutable content-hashed FlowVersion.
 
-    Writes a publish audit event (I2 / T003). Full Epic H publish UX stays minimal.
+    Invalid Merge/graphs return 422 with actionable errors and create no version.
+    Existing versions are never mutated — new publishes only INSERT (AC3 / constitution V).
+    Writes a publish audit event (I2 / T003).
     """
     flow = _require_flow(db, flow_id, tenant_id)
-
+    changelog = body.changelog if body is not None else None
     try:
-        ir = compile_draft_to_ir(flow.draft_graph or {})
+        version = publish_flow_version(
+            db,
+            flow_id=flow_id,
+            flow=flow,
+            changelog=changelog,
+            published_by=principal.user_id,
+            commit=False,
+        )
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
     except IrValidationError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={"message": "graph validation failed", "errors": exc.errors},
         ) from exc
 
-    content_hash = hashlib.sha256(
-        json.dumps(ir, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    ).hexdigest()
-
-    next_version = db.scalar(
-        select(func.coalesce(func.max(FlowVersion.version), 0)).where(
-            FlowVersion.flow_id == flow_id
-        )
-    )
-    version_number = int(next_version or 0) + 1
-
-    changelog = body.changelog if body is not None else None
-    version = FlowVersion(
-        flow_id=flow_id,
-        version=version_number,
-        ir=ir,
-        content_hash=content_hash,
-        changelog=changelog,
-        published_by=principal.user_id,
-    )
-    db.add(version)
     record_audit(
         db,
         tenant_id=flow.tenant_id,
@@ -237,8 +228,8 @@ def publish_flow(
         actor=principal.user_id,
         flow_id=flow.id,
         resource_type="flow_version",
-        resource_id=str(version_number),
-        detail={"changelog": changelog, "content_hash": content_hash},
+        resource_id=str(version.version),
+        detail={"changelog": changelog, "content_hash": version.content_hash},
     )
     db.commit()
     db.refresh(version)

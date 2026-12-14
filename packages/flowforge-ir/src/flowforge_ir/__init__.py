@@ -1,6 +1,7 @@
 """Flowforge IR: linear + Split/Merge + HumanApproval schema, validation, compile."""
 
 from flowforge_ir.compile import compile_draft_to_ir, serialize_canvas_draft
+from flowforge_ir.hashing import content_hash_for_ir
 from flowforge_ir.human_approval import (
     APPROVAL_UPDATE_NAME,
     DECISION_APPROVE,
@@ -61,6 +62,7 @@ __all__ = [
     "VALID_DECISIONS",
     "IrValidationError",
     "compile_draft_to_ir",
+    "content_hash_for_ir",
     "normalize_assignees",
     "normalize_human_approval_config",
     "normalize_join_policy",

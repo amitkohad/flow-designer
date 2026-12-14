@@ -1,4 +1,4 @@
-"""Flowforge BFF — health, Temporal, Flows, runs, schedules, connectors, RBAC, approvals."""
+"""Flowforge BFF — health, Temporal, Flows, runs, schedules, connectors, RBAC, approvals, H1 publish."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from flowforge_temporal import (
     load_temporal_config,
 )
 
+from app import publish_gate as _publish_gate  # noqa: F401 — immutability guard
 from app.approvals import router as approvals_router
 from app.audit_api import router as audit_router
 from app.authz import AuthzMiddleware
@@ -27,12 +28,12 @@ app = FastAPI(
         "Platform BFF: Temporal Cloud auth (A2), Flow schema (A3), "
         "interpreter Workflow start + Search Attributes / Fairness (A4), "
         "Flows home list/search (B1), linear IR publish + version-pinned runs (B2), "
-        "Run now + webhook triggers (B3), Runs Visibility list + Describe (F1), "
+        "Run now + webhook triggers (B3), immutable FlowVersion + validation gate (H1), "
+        "Runs Visibility list + Describe (F1), "
         "Temporal Schedules (E1), "
         "Connectors catalog + secret store (G1), product RBAC v0 (I1), "
         "HumanApproval inbox projection (D1), "
         "audit + version history + tenant isolation (I2)."
-
     ),
 )
 
