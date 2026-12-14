@@ -181,6 +181,7 @@ export function sampleMergeSelectDraft(
         data: {
           label: 'Approve vendor',
           subtitle: 'Await human decision',
+          assignees: ['finance@acme.test', 'ops@acme.test'],
         },
       },
       {

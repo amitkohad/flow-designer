@@ -42,9 +42,11 @@ def client(migrated_database: str) -> TestClient:
     from app.db import SessionLocal, configure_engine
     from app.main import app
     from app.models import (
+        ApprovalDecision,
         ConnectorInstance,
         Flow,
         FlowVersion,
+        HumanTask,
         SecretRecord,
         WebhookTrigger,
     )
@@ -52,6 +54,8 @@ def client(migrated_database: str) -> TestClient:
     configure_engine(migrated_database)
 
     with SessionLocal() as session:
+        session.query(ApprovalDecision).delete()
+        session.query(HumanTask).delete()
         session.query(ConnectorInstance).delete()
         session.query(SecretRecord).delete()
         session.query(WebhookTrigger).delete()

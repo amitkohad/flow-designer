@@ -167,3 +167,34 @@ class RunDetail(BaseModel):
         "The Runs list is eventually consistent via Visibility."
     )
 
+
+class ApprovalDecisionOut(BaseModel):
+    id: uuid.UUID
+    actor_id: str
+    decision: str
+    note: str | None
+    update_id: str | None
+    decided_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class HumanTaskOut(BaseModel):
+    """Inbox projection row for Approvals list (D1 projection; D2 UI)."""
+
+    id: uuid.UUID
+    tenant_id: str
+    workflow_id: str
+    run_id: str | None
+    flow_id: str
+    flow_version: str
+    node_id: str
+    label: str | None
+    status: str
+    assignees: list[Any]
+    created_at: datetime
+    completed_at: datetime | None
+    decision: ApprovalDecisionOut | None = None
+
+    model_config = {"from_attributes": True}
+

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from flowforge_ir.human_approval import validate_human_approval_config
 from flowforge_ir.join_policy import JOIN_MODES, normalize_join_policy
 from flowforge_ir.schema import (
     CANVAS_NODE_TYPES,
@@ -11,6 +12,7 @@ from flowforge_ir.schema import (
     LINEAR_NODE_TYPES,
     NODE_TYPE_END,
     NODE_TYPE_HTTP,
+    NODE_TYPE_HUMAN_APPROVAL,
     NODE_TYPE_MANUAL,
     NODE_TYPE_MERGE,
     NODE_TYPE_SPLIT,
@@ -332,8 +334,19 @@ def validate_canvas_graph(graph: dict[str, Any]) -> list[str]:
                 errors.append(
                     f"Wait node '{node_id}' requires config.duration_seconds > 0"
                 )
+        elif ntype == NODE_TYPE_HUMAN_APPROVAL:
+            if len(ins) < 1:
+                errors.append(
+                    f"HumanApproval node '{node_id}' requires an incoming edge"
+                )
+            if len(outs) != 1:
+                errors.append(
+                    f"HumanApproval node '{node_id}' must have exactly one "
+                    f"outgoing edge (found {len(outs)})"
+                )
+            errors.extend(validate_human_approval_config(node_id, cfg))
         else:
-            # HumanApproval and other canvas types: single in / single out.
+            # Other canvas types: single in / single out.
             if len(ins) < 1:
                 errors.append(f"node '{node_id}' requires an incoming edge")
             if len(outs) != 1:

@@ -10,6 +10,8 @@ from urllib.request import Request, urlopen
 
 from temporalio import activity
 
+from flowforge_worker.human_tasks_db import complete_task, create_open_task
+
 
 @activity.defn(name="noop")
 async def noop_activity() -> str:
@@ -97,3 +99,25 @@ async def http_request_activity(params: dict[str, Any]) -> dict[str, Any]:
             }
 
     return await asyncio.to_thread(_do_request)
+
+
+@activity.defn(name="create_human_task")
+async def create_human_task_activity(params: dict[str, Any]) -> dict[str, Any]:
+    """Create inbox projection row(s) when interpreter enters HumanApproval."""
+    activity.logger.info(
+        "create_human_task workflow=%s node=%s",
+        params.get("workflow_id"),
+        params.get("node_id"),
+    )
+    return await asyncio.to_thread(create_open_task, params)
+
+
+@activity.defn(name="complete_human_task")
+async def complete_human_task_activity(params: dict[str, Any]) -> dict[str, Any]:
+    """Mark inbox task completed with actor + timestamp audit."""
+    activity.logger.info(
+        "complete_human_task task=%s actor=%s",
+        params.get("task_id"),
+        params.get("actor_id"),
+    )
+    return await asyncio.to_thread(complete_task, params)

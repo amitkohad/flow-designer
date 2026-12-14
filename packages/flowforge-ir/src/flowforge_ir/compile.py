@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from typing import Any
 
+from flowforge_ir.human_approval import normalize_human_approval_config
 from flowforge_ir.join_policy import normalize_join_policy
 from flowforge_ir.schema import (
     CANVAS_NODE_TYPES,
     DEFAULT_SPLIT_PATH_LABELS,
     IR_SCHEMA_VERSION,
+    LINEAR_NODE_TYPES,
     NODE_TYPE_ALIASES,
     NODE_TYPE_END,
     NODE_TYPE_HTTP,
@@ -54,10 +56,9 @@ def compile_draft_to_ir(draft: dict[str, Any]) -> dict[str, Any]:
         "nodes": nodes,
         "edges": edges,
     }
-    branching = any(
-        n["type"] in {NODE_TYPE_SPLIT, NODE_TYPE_MERGE} for n in nodes
-    )
-    if branching:
+    # Canvas rules for Split/Merge/HumanApproval; pure linear stays on B2 rules.
+    needs_canvas = any(n["type"] not in LINEAR_NODE_TYPES for n in nodes)
+    if needs_canvas:
         assert_valid_canvas_graph(ir)
     else:
         assert_valid_linear_graph(ir)
@@ -203,7 +204,6 @@ def _normalize_config(node: dict[str, Any], node_type: str) -> dict[str, Any]:
         return {"join_policy": normalize_join_policy(join)}
 
     if node_type == NODE_TYPE_HUMAN_APPROVAL:
-        label = raw.get("label")
-        return {"label": str(label)} if label is not None else {}
+        return normalize_human_approval_config(raw)
 
     return {}

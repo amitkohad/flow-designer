@@ -1,13 +1,19 @@
-"""Approvals decision gate (I1 RBAC). Full Update/inbox projection is Epic D."""
+"""Approvals inbox projection (D1) + decision gate RBAC stub (I1)."""
 
 from __future__ import annotations
 
+import uuid
 from typing import Any, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session, joinedload
 
 from app.authz import RequireApprove
+from app.db import get_db
+from app.models import HumanTask
+from app.schemas import HumanTaskOut
 
 router = APIRouter(prefix="/api/approvals", tags=["approvals"])
 
@@ -31,6 +37,56 @@ class DecisionOut(BaseModel):
     note: str | None = None
 
 
+@router.get("", response_model=list[HumanTaskOut])
+def list_approvals(
+    tenant_id: str = Query(min_length=1, max_length=128),
+    status: str | None = Query(
+        default=None,
+        description="Filter by status: open | completed",
+    ),
+    assignee: str | None = Query(
+        default=None,
+        description="Optional assignee id that must appear in assignees JSON",
+    ),
+    db: Session = Depends(get_db),
+) -> list[HumanTask]:
+    """
+    List inbox projection rows for a tenant.
+
+    Workflow remains source of truth via Update; this is the platform projection.
+    """
+    stmt = (
+        select(HumanTask)
+        .options(joinedload(HumanTask.decision))
+        .where(HumanTask.tenant_id == tenant_id)
+        .order_by(HumanTask.created_at.desc())
+    )
+    if status:
+        stmt = stmt.where(HumanTask.status == status)
+
+    rows = list(db.scalars(stmt).unique().all())
+    if assignee:
+        rows = [r for r in rows if assignee in (r.assignees or [])]
+    return rows
+
+
+@router.get("/{task_id}", response_model=HumanTaskOut)
+def get_approval(task_id: str, db: Session = Depends(get_db)) -> HumanTask:
+    try:
+        tid = uuid.UUID(task_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="approval not found") from exc
+
+    row = db.scalar(
+        select(HumanTask)
+        .options(joinedload(HumanTask.decision))
+        .where(HumanTask.id == tid)
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="approval not found")
+    return row
+
+
 @router.post("/decisions", response_model=DecisionOut)
 def submit_decision(
     body: DecisionBody,
@@ -39,7 +95,7 @@ def submit_decision(
     """
     Submit an approval decision.
 
-    I1: enforces Approver role (403 when missing). Epic D wires Temporal Update.
+    I1: enforces Approver role (403 when missing). D2 wires Temporal Update.
     """
     return {
         "status": "accepted",

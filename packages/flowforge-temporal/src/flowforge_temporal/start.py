@@ -31,6 +31,7 @@ async def start_flowforge_flow(
     Optional memo pins run metadata (e.g. published version) without SAs PII.
     """
     pin_memo = {
+        "tenant_id": tenant_id,
         "flow_id": flow_id,
         "flow_version": flow_version,
         **(memo or {}),
