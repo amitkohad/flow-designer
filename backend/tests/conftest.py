@@ -43,6 +43,7 @@ def client(migrated_database: str) -> TestClient:
     from app.main import app
     from app.models import (
         ApprovalDecision,
+        AuditEvent,
         ConnectorInstance,
         Flow,
         FlowVersion,
@@ -59,6 +60,7 @@ def client(migrated_database: str) -> TestClient:
         session.query(ConnectorInstance).delete()
         session.query(SecretRecord).delete()
         session.query(WebhookTrigger).delete()
+        session.query(AuditEvent).delete()
         session.query(FlowVersion).delete()
         session.query(Flow).delete()
         session.commit()

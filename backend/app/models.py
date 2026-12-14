@@ -1,4 +1,4 @@
-"""SQLAlchemy models: Flow, FlowVersion, WebhookTrigger, secrets, connectors, HumanTask."""
+"""SQLAlchemy models: Flow, FlowVersion, WebhookTrigger, secrets, connectors, HumanTask, AuditEvent."""
 
 from __future__ import annotations
 
@@ -78,11 +78,34 @@ class FlowVersion(Base):
     ir: Mapped[dict] = mapped_column(JSONB, nullable=False)
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     changelog: Mapped[str | None] = mapped_column(Text, nullable=True)
+    published_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
     published_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
     flow: Mapped[Flow] = relationship(back_populates="versions")
+
+
+class AuditEvent(Base):
+    """Who/when audit for publish and approval (capability #7 / I2)."""
+
+    __tablename__ = "audit_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    tenant_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    action: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    actor: Mapped[str] = mapped_column(String(128), nullable=False)
+    flow_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), nullable=True, index=True
+    )
+    resource_type: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    resource_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    detail: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
+    )
 
 
 class WebhookTrigger(Base):

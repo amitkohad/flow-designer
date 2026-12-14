@@ -33,7 +33,7 @@ def _publish(client: TestClient) -> str:
     )
     assert create.status_code == 201, create.text
     flow_id = create.json()["id"]
-    publish = client.post(f"/api/flows/{flow_id}/publish", json={"changelog": "v1"})
+    publish = client.post(f"/api/flows/{flow_id}/publish?tenant_id=acme", json={"changelog": "v1"})
     assert publish.status_code == 201, publish.text
     return flow_id
 
@@ -64,7 +64,7 @@ def test_run_now_starts_latest_published_with_inputs(client: TestClient) -> None
         connect.return_value = object()
         start.return_value = handle
         response = client.post(
-            f"/api/flows/{flow_id}/run-now",
+            f"/api/flows/{flow_id}/run-now?tenant_id=acme",
             json={"inputs": {"vendor": "acme-corp"}},
         )
 
@@ -84,7 +84,7 @@ def test_run_now_rejects_unpublished_draft(client: TestClient) -> None:
         json={"tenant_id": "acme", "name": "Draft only", "draft_graph": _linear_draft()},
     )
     flow_id = create.json()["id"]
-    response = client.post(f"/api/flows/{flow_id}/run-now", json={})
+    response = client.post(f"/api/flows/{flow_id}/run-now?tenant_id=acme", json={})
     assert response.status_code == 409
     assert "published" in response.json()["detail"].lower()
 
@@ -94,15 +94,15 @@ def test_webhook_post_starts_configured_flow_version(client: TestClient) -> None
 
     # Publish a second version then pin webhook to v1 explicitly.
     client.put(
-        f"/api/flows/{flow_id}/draft",
+        f"/api/flows/{flow_id}/draft?tenant_id=acme",
         json={"draft_graph": _linear_draft("https://example.test/v2")},
     )
-    publish_v2 = client.post(f"/api/flows/{flow_id}/publish", json={"changelog": "v2"})
+    publish_v2 = client.post(f"/api/flows/{flow_id}/publish?tenant_id=acme", json={"changelog": "v2"})
     assert publish_v2.status_code == 201
     assert publish_v2.json()["version"] == 2
 
     configured = client.put(
-        f"/api/flows/{flow_id}/triggers/webhook",
+        f"/api/flows/{flow_id}/triggers/webhook?tenant_id=acme",
         json={"flow_version": 1},
     )
     assert configured.status_code == 200, configured.text

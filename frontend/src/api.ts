@@ -101,6 +101,19 @@ function withAuth(init: RequestInit = {}): RequestInit {
   return { ...init, headers }
 }
 
+function tenantParam(tenantId = DEFAULT_TENANT_ID): string {
+  return `tenant_id=${encodeURIComponent(tenantId)}`
+}
+
+export type FlowVersionHistoryItem = {
+  version: number
+  changelog: string | null
+  published_by: string | null
+  published_at: string
+  content_hash: string
+}
+
+
 export async function listFlows(options: {
   tenantId?: string
   q?: string
@@ -135,7 +148,10 @@ export async function createFlow(name = 'Untitled flow'): Promise<FlowDraft> {
 }
 
 export async function getFlow(flowId: string): Promise<FlowDraft> {
-  const res = await fetch(`${API_BASE}/api/flows/${flowId}`, withAuth())
+  const res = await fetch(
+    `${API_BASE}/api/flows/${flowId}?${tenantParam()}`,
+    withAuth(),
+  )
   return parseJson<FlowDraft>(res)
 }
 
@@ -144,7 +160,7 @@ export async function saveDraft(
   draft_graph: FlowDraft['draft_graph'],
 ): Promise<FlowDraft> {
   const res = await fetch(
-    `${API_BASE}/api/flows/${flowId}/draft`,
+    `${API_BASE}/api/flows/${flowId}/draft?${tenantParam()}`,
     withAuth({
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
@@ -154,12 +170,50 @@ export async function saveDraft(
   return parseJson<FlowDraft>(res)
 }
 
+export async function publishFlow(
+  flowId: string,
+  changelog?: string,
+): Promise<FlowVersionHistoryItem> {
+  const res = await fetch(
+    `${API_BASE}/api/flows/${flowId}/publish?${tenantParam()}`,
+    withAuth({
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ changelog: changelog ?? null }),
+    }),
+  )
+  const body = await parseJson<{
+    version: number
+    changelog: string | null
+    published_by: string | null
+    published_at: string
+    content_hash: string
+  }>(res)
+  return {
+    version: body.version,
+    changelog: body.changelog,
+    published_by: body.published_by,
+    published_at: body.published_at,
+    content_hash: body.content_hash,
+  }
+}
+
+export async function listFlowVersions(
+  flowId: string,
+): Promise<FlowVersionHistoryItem[]> {
+  const res = await fetch(
+    `${API_BASE}/api/flows/${flowId}/versions?${tenantParam()}`,
+    withAuth(),
+  )
+  return parseJson<FlowVersionHistoryItem[]>(res)
+}
+
 export async function runNow(
   flowId: string,
   inputs: Record<string, unknown> = {},
 ): Promise<RunStartResult> {
   const res = await fetch(
-    `${API_BASE}/api/flows/${flowId}/run-now`,
+    `${API_BASE}/api/flows/${flowId}/run-now?${tenantParam()}`,
     withAuth({
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -173,7 +227,7 @@ export async function getWebhookTrigger(
   flowId: string,
 ): Promise<WebhookTrigger | null> {
   const res = await fetch(
-    `${API_BASE}/api/flows/${flowId}/triggers/webhook`,
+    `${API_BASE}/api/flows/${flowId}/triggers/webhook?${tenantParam()}`,
     withAuth(),
   )
   if (res.status === 404) {
@@ -187,7 +241,7 @@ export async function configureWebhook(
   options: { flow_version?: number; rotate_token?: boolean } = {},
 ): Promise<WebhookTrigger> {
   const res = await fetch(
-    `${API_BASE}/api/flows/${flowId}/triggers/webhook`,
+    `${API_BASE}/api/flows/${flowId}/triggers/webhook?${tenantParam()}`,
     withAuth({
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
@@ -221,6 +275,7 @@ export async function submitApprovalDecision(options: {
         task_id: options.taskId ?? 'demo-approve-vendor',
         decision: options.decision,
         note: options.note ?? null,
+        tenant_id: DEFAULT_TENANT_ID,
       }),
     }),
   )

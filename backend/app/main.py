@@ -11,6 +11,7 @@ from flowforge_temporal import (
 )
 
 from app.approvals import router as approvals_router
+from app.audit_api import router as audit_router
 from app.authz import AuthzMiddleware
 from app.connectors import router as connectors_router
 from app.flows import router as flows_router
@@ -29,7 +30,9 @@ app = FastAPI(
         "Run now + webhook triggers (B3), Runs Visibility list + Describe (F1), "
         "Temporal Schedules (E1), "
         "Connectors catalog + secret store (G1), product RBAC v0 (I1), "
-        "HumanApproval inbox projection (D1)."
+        "HumanApproval inbox projection (D1), "
+        "audit + version history + tenant isolation (I2)."
+
     ),
 )
 
@@ -53,6 +56,7 @@ app.include_router(workflows_router)
 app.include_router(approvals_router)
 app.include_router(schedules_router)
 app.include_router(connectors_router)
+app.include_router(audit_router)
 
 
 @app.get("/health")

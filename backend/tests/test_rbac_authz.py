@@ -69,7 +69,7 @@ def test_editor_cannot_publish(client: TestClient) -> None:
     flow_id = created.json()["id"]
 
     denied = client.post(
-        f"/api/flows/{flow_id}/publish",
+        f"/api/flows/{flow_id}/publish?tenant_id=acme",
         json={"changelog": "nope"},
         headers=_headers("editor"),
     )
@@ -79,7 +79,7 @@ def test_editor_cannot_publish(client: TestClient) -> None:
     assert detail["permission"] == "publish"
 
     allowed = client.post(
-        f"/api/flows/{flow_id}/publish",
+        f"/api/flows/{flow_id}/publish?tenant_id=acme",
         json={"changelog": "ok"},
         headers=_headers("publisher"),
     )

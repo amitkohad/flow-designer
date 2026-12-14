@@ -186,6 +186,16 @@ cd backend && source .venv/bin/activate && pytest
 
 Published flows support **Run now** from the Designer toolbar (latest `flow_version` + optional JSON inputs). Configure a webhook under the same toolbar; `POST /api/webhooks/{token}` starts a run pinned to that version.
 
+## Audit + version history + tenant isolation (I2)
+
+- Publish and approval write `audit_events` (who/when). Query: `GET /api/audit/events?tenant_id=acme`
+- Version history: `GET /api/flows/{id}/versions?tenant_id=acme` — also **Version history** in Designer
+- Tenant-scoped flow routes require `tenant_id`; cross-tenant ids return **404**
+
+```bash
+./scripts/migrate-db.sh   # applies audit_events + published_by
+```
+
 ## Product RBAC v0 (I1)
 
 BFF gates mutate/operate/approve routes using headers (separate from Temporal Cloud auth):

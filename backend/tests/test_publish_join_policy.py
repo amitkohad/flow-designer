@@ -71,7 +71,7 @@ def test_publish_wait_all_fail_fast_timeouts(client: TestClient) -> None:
     )
     assert create.status_code == 201
     flow_id = create.json()["id"]
-    publish = client.post(f"/api/flows/{flow_id}/publish", json={"changelog": "c5"})
+    publish = client.post(f"/api/flows/{flow_id}/publish?tenant_id=acme", json={"changelog": "c5"})
     assert publish.status_code == 201, publish.text
     merge = next(n for n in publish.json()["ir"]["nodes"] if n["type"] == "Merge")
     assert merge["config"]["join_policy"]["mode"] == "wait_all"
@@ -89,7 +89,7 @@ def test_publish_blocks_n_gt_m(client: TestClient) -> None:
         },
     )
     flow_id = create.json()["id"]
-    publish = client.post(f"/api/flows/{flow_id}/publish", json={})
+    publish = client.post(f"/api/flows/{flow_id}/publish?tenant_id=acme", json={})
     assert publish.status_code == 422
     errors = publish.json()["detail"]["errors"]
     assert any("N=9" in e and "M=2" in e for e in errors)
@@ -125,7 +125,7 @@ def test_publish_blocks_zero_inbound_merge(client: TestClient) -> None:
         json={"tenant_id": "acme", "name": "Zero inbound", "draft_graph": draft},
     )
     flow_id = create.json()["id"]
-    publish = client.post(f"/api/flows/{flow_id}/publish", json={})
+    publish = client.post(f"/api/flows/{flow_id}/publish?tenant_id=acme", json={})
     assert publish.status_code == 422
     errors = publish.json()["detail"]["errors"]
     assert any("zero inbound" in e for e in errors)

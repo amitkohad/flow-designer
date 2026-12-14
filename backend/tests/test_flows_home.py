@@ -92,12 +92,12 @@ def test_new_flow_creates_editable_empty_draft(client: TestClient) -> None:
     assert body["draft_graph"]["nodes"] == []
     assert body["draft_graph"]["edges"] == []
 
-    loaded = client.get(f"/api/flows/{body['id']}")
+    loaded = client.get(f"/api/flows/{body['id']}?tenant_id=acme")
     assert loaded.status_code == 200
     assert loaded.json()["draft_graph"] == body["draft_graph"]
 
     save = client.put(
-        f"/api/flows/{body['id']}/draft",
+        f"/api/flows/{body['id']}/draft?tenant_id=acme",
         json={
             "draft_graph": {
                 "nodes": [{"id": "n1", "type": "Manual"}],

@@ -34,7 +34,7 @@ def test_publish_valid_linear_graph_creates_immutable_version(
     flow_id = create.json()["id"]
 
     publish = client.post(
-        f"/api/flows/{flow_id}/publish",
+        f"/api/flows/{flow_id}/publish?tenant_id=acme",
         json={"changelog": "b2 demo"},
     )
     assert publish.status_code == 201, publish.text
@@ -46,7 +46,7 @@ def test_publish_valid_linear_graph_creates_immutable_version(
     assert body["ir"]["entry"] == "n1"
     assert [n["type"] for n in body["ir"]["nodes"]] == ["Manual", "HTTP", "End"]
 
-    loaded = client.get(f"/api/flows/{flow_id}/versions/1")
+    loaded = client.get(f"/api/flows/{flow_id}/versions/1?tenant_id=acme")
     assert loaded.status_code == 200
     assert loaded.json()["ir"] == body["ir"]
     assert loaded.json()["content_hash"] == body["content_hash"]
@@ -66,7 +66,7 @@ def test_publish_invalid_graph_is_blocked(client: TestClient) -> None:
     )
     flow_id = create.json()["id"]
 
-    publish = client.post(f"/api/flows/{flow_id}/publish", json={})
+    publish = client.post(f"/api/flows/{flow_id}/publish?tenant_id=acme", json={})
     assert publish.status_code == 422
     detail = publish.json()["detail"]
     assert detail["message"] == "graph validation failed"

@@ -34,14 +34,12 @@ describe('Designer Run now (B3)', () => {
     const user = userEvent.setup()
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
-      if (url.includes('/triggers/webhook') && (!init || init.method === 'GET')) {
+      const method = (init?.method ?? 'GET').toUpperCase()
+      if (url.includes('/triggers/webhook') && method === 'GET') {
         return new Response('Webhook not configured', { status: 404 })
       }
-      if (url.endsWith(`/api/flows/${publishedFlow.id}`) && (!init || !init.method || init.method === 'GET')) {
-        return Response.json(publishedFlow)
-      }
-      if (url.endsWith('/run-now') && init?.method === 'POST') {
-        const body = JSON.parse(String(init.body ?? '{}')) as {
+      if (url.includes('/run-now') && method === 'POST') {
+        const body = JSON.parse(String(init?.body ?? '{}')) as {
           inputs?: Record<string, unknown>
         }
         expect(body.inputs).toEqual({ vendor: 'acme' })
@@ -54,7 +52,16 @@ describe('Designer Run now (B3)', () => {
           trigger: 'run_now',
         })
       }
-      return new Response('unexpected', { status: 500 })
+      if (
+        url.includes(`/api/flows/${publishedFlow.id}`) &&
+        !url.includes('/triggers/') &&
+        !url.includes('/versions') &&
+        !url.includes('/run-now') &&
+        method === 'GET'
+      ) {
+        return Response.json(publishedFlow)
+      }
+      return new Response(`unexpected ${method} ${url}`, { status: 500 })
     })
     vi.stubGlobal('fetch', fetchMock as unknown as typeof fetch)
 
@@ -127,16 +134,18 @@ describe('Designer chrome (C1 US1)', () => {
   it('renders dotted grid and rounded node cards for a flow draft', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
-      if (url.includes('/triggers/webhook') && (!init || init.method === 'GET')) {
+      const method = (init?.method ?? 'GET').toUpperCase()
+      if (url.includes('/triggers/webhook') && method === 'GET') {
         return new Response('Webhook not configured', { status: 404 })
       }
       if (
-        url.endsWith(`/api/flows/${draftWithNodes.id}`) &&
-        (!init || !init.method || init.method === 'GET')
+        url.includes(`/api/flows/${draftWithNodes.id}`) &&
+        !url.includes('/triggers/') &&
+        method === 'GET'
       ) {
         return Response.json(draftWithNodes)
       }
-      return new Response('unexpected', { status: 500 })
+      return new Response(`unexpected ${method} ${url}`, { status: 500 })
     })
     vi.stubGlobal('fetch', fetchMock as unknown as typeof fetch)
 
@@ -179,6 +188,67 @@ describe('Designer Split paths (C3 US3)', () => {
     expect(screen.getByText('Path A')).toBeInTheDocument()
     expect(screen.getByText('Path B')).toBeInTheDocument()
     expect(screen.getByText('Path C')).toBeInTheDocument()
+  })
+})
+
+describe('Designer version history (I2)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('lists prior flow_versions with changelog and actor', async () => {
+    const user = userEvent.setup()
+    const historyFlow = {
+      ...publishedFlow,
+      latest_version: 4,
+    }
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const method = (init?.method ?? 'GET').toUpperCase()
+      if (url.includes('/triggers/webhook') && method === 'GET') {
+        return new Response('Webhook not configured', { status: 404 })
+      }
+      if (url.includes('/versions') && method === 'GET') {
+        return Response.json([
+          {
+            version: 4,
+            changelog: 'v4 notes',
+            published_by: 'publisher-4',
+            published_at: '2026-12-14T10:00:00Z',
+            content_hash: 'abcd',
+          },
+          {
+            version: 3,
+            changelog: 'v3 notes',
+            published_by: 'publisher-3',
+            published_at: '2026-12-13T10:00:00Z',
+            content_hash: 'efgh',
+          },
+        ])
+      }
+      if (
+        url.includes(`/api/flows/${historyFlow.id}`) &&
+        !url.includes('/triggers/') &&
+        !url.includes('/versions') &&
+        method === 'GET'
+      ) {
+        return Response.json(historyFlow)
+      }
+      return new Response(`unexpected ${method} ${url}`, { status: 500 })
+    })
+    vi.stubGlobal('fetch', fetchMock as unknown as typeof fetch)
+
+    renderDesigner()
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Version history' })).toBeEnabled()
+    })
+    await user.click(screen.getByRole('button', { name: 'Version history' }))
+
+    expect(await screen.findByText('v4')).toBeInTheDocument()
+    expect(screen.getByText('v4 notes')).toBeInTheDocument()
+    expect(screen.getByText(/publisher-4/)).toBeInTheDocument()
+    expect(screen.getByText('v3')).toBeInTheDocument()
   })
 })
 

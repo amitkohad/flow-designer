@@ -32,7 +32,7 @@ def test_start_run_pins_published_version_ir(client: TestClient) -> None:
         },
     )
     flow_id = create.json()["id"]
-    publish = client.post(f"/api/flows/{flow_id}/publish", json={"changelog": "v1"})
+    publish = client.post(f"/api/flows/{flow_id}/publish?tenant_id=acme", json={"changelog": "v1"})
     assert publish.status_code == 201
     published_ir = publish.json()["ir"]
     content_hash = publish.json()["content_hash"]
@@ -54,7 +54,7 @@ def test_start_run_pins_published_version_ir(client: TestClient) -> None:
     ):
         connect.return_value = object()
         start.return_value = handle
-        response = client.post(f"/api/flows/{flow_id}/versions/1/runs", json={})
+        response = client.post(f"/api/flows/{flow_id}/versions/1/runs?tenant_id=acme", json={})
 
     assert response.status_code == 201, response.text
     body = response.json()

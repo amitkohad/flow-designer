@@ -56,7 +56,32 @@ class FlowVersionOut(BaseModel):
     ir: dict[str, Any]
     content_hash: str
     changelog: str | None
+    published_by: str | None = None
     published_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class FlowVersionHistoryItem(BaseModel):
+    """Version history row: immutable version + changelog + actor (I2 / US2)."""
+
+    version: int
+    changelog: str | None
+    published_by: str | None
+    published_at: datetime
+    content_hash: str
+
+
+class AuditEventOut(BaseModel):
+    id: uuid.UUID
+    tenant_id: str
+    action: str
+    actor: str
+    flow_id: uuid.UUID | None
+    resource_type: str | None
+    resource_id: str | None
+    detail: dict[str, Any] | None
+    created_at: datetime
 
     model_config = {"from_attributes": True}
 
