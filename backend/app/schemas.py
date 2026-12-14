@@ -198,3 +198,50 @@ class HumanTaskOut(BaseModel):
 
     model_config = {"from_attributes": True}
 
+
+class ScheduleCreateBody(BaseModel):
+    """Create a Temporal Schedule bound to a published flow_version."""
+
+    name: str = Field(min_length=1, max_length=255)
+    tenant_id: str = Field(min_length=1, max_length=128)
+    flow_id: uuid.UUID
+    flow_version: int = Field(ge=1)
+    timezone: str = Field(default="Asia/Kolkata", min_length=1, max_length=64)
+    hour: int = Field(default=2, ge=0, le=23)
+    minute: int = Field(default=0, ge=0, le=59)
+    overlap: Literal["skip"] = "skip"
+    inputs: dict[str, Any] = Field(default_factory=dict)
+
+
+class SchedulePreviewBody(BaseModel):
+    timezone: str = Field(default="Asia/Kolkata", min_length=1, max_length=64)
+    hour: int = Field(default=2, ge=0, le=23)
+    minute: int = Field(default=0, ge=0, le=59)
+    overlap: Literal["skip"] = "skip"
+    count: int = Field(default=5, ge=1, le=20)
+
+
+class SchedulePreviewOut(BaseModel):
+    timezone: str
+    hour: int
+    minute: int
+    overlap: Literal["skip"]
+    overlap_policy: str
+    next_action_times: list[str]
+
+
+class ScheduleOut(BaseModel):
+    schedule_id: str
+    name: str
+    tenant_id: str
+    flow_id: uuid.UUID
+    flow_version: int
+    timezone: str
+    hour: int
+    minute: int
+    overlap: Literal["skip"]
+    overlap_policy: str
+    paused: bool = False
+    next_action_times: list[str] = Field(default_factory=list)
+    num_actions_skipped_overlap: int | None = None
+    running_actions: int | None = None

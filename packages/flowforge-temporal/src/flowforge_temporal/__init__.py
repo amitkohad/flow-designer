@@ -11,6 +11,18 @@ from flowforge_temporal.search_attributes import (
     CUSTOM_SEARCH_ATTRIBUTE_KEYS,
     run_search_attributes,
 )
+from flowforge_temporal.schedules import (
+    ScheduleCreateResult,
+    ScheduleValidationError,
+    create_flowforge_schedule,
+    describe_flowforge_schedule,
+    list_flowforge_schedules,
+    map_overlap_policy,
+    pause_flowforge_schedule,
+    preview_daily_fires,
+    unpause_flowforge_schedule,
+    validate_timezone,
+)
 from flowforge_temporal.start import FLOWFORGE_FLOW_NAME, start_flowforge_flow
 from flowforge_temporal.visibility import (
     RunDescribeRow,
@@ -26,13 +38,23 @@ __all__ = [
     "FLOWFORGE_FLOW_NAME",
     "RunDescribeRow",
     "RunListRow",
+    "ScheduleCreateResult",
+    "ScheduleValidationError",
     "TemporalConfig",
     "TemporalConfigError",
     "build_runs_list_query",
     "connect_temporal_client",
+    "create_flowforge_schedule",
     "describe_flowforge_run",
+    "describe_flowforge_schedule",
     "list_flowforge_runs",
+    "list_flowforge_schedules",
     "load_temporal_config",
+    "map_overlap_policy",
+    "pause_flowforge_schedule",
+    "preview_daily_fires",
     "run_search_attributes",
     "start_flowforge_flow",
+    "unpause_flowforge_schedule",
+    "validate_timezone",
 ]

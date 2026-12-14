@@ -242,10 +242,21 @@ curl -s -X PUT 'http://127.0.0.1:8000/api/connectors/http/configure' \
 
 SPA: [http://127.0.0.1:5173/connectors](http://127.0.0.1:5173/connectors).
 
+## Schedules (E1)
+
+**Schedules → New schedule** creates a Temporal Schedule for a published `flow_version` (daily calendar cadence, timezone, **Skip if previous running**). Preview lists next fires before/after create. BFF wraps Temporal Schedule APIs — no custom cron in Workers. Create/pause require Operator (`operate_run`).
+
+```bash
+# Schedule helper + BFF tests
+cd packages/flowforge-temporal && pytest
+cd backend && pytest tests/test_schedules_e1.py
+cd frontend && npm test -- SchedulesPage
+```
+
 ## Out of scope / later
 
 - Full canvas / publish modal UI (Epic H)
 - Human approval Temporal Update + inbox projection (Epic D)
 - HTTP/notify Activity wiring that *consumes* SecretRef (G2)
-- Schedule triggers (`004`)
+- Schedule pause/resume UI (E2)
 - Audit events + version history UI (I2)
