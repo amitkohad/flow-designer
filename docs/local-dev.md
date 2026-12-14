@@ -93,6 +93,20 @@ curl -s -X POST http://127.0.0.1:8000/api/workflows/start \
 Search Attributes on start: `TenantId`, `FlowId`, `FlowVersion` (keywords only — never secrets).  
 Fairness: `priority.fairness_key = tenant_id`.
 
+## Runs list via Visibility (F1)
+
+With Temporal credentials configured (and custom SAs registered on the Namespace):
+
+```bash
+# Visibility-backed list (eventually consistent) — filter by FlowId
+curl -s "http://127.0.0.1:8000/api/runs?tenant_id=acme&flow_id=$FLOW_ID"
+
+# Authoritative detail via Describe
+curl -s "http://127.0.0.1:8000/api/runs/wf-id-here"
+```
+
+SPA: open [http://127.0.0.1:5173/runs](http://127.0.0.1:5173/runs), filter by FlowId, open a row for Describe state.
+
 ## Linear IR publish + pinned run (B2)
 
 Draft a Manual → HTTP → End graph, publish (validation gate), then start a run pinned to that version:

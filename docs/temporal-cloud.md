@@ -36,15 +36,37 @@ See `.env.example`. Load secrets from your secret store / shell env — do not c
 
 Health (`GET /health`) and the SPA still run without Temporal.
 
-## Custom Search Attributes (A4)
+## Custom Search Attributes (A4 / F1 T001)
 
-Register these **Keyword** Search Attributes on the Namespace before production starts (Cloud UI / `tcld`):
+Register these **Keyword** Search Attributes on the Namespace before production starts
+(Temporal Cloud UI → Namespace → Search Attributes, or `tcld` / `temporal` operator):
 
-- `TenantId`
-- `FlowId`
-- `FlowVersion`
+| Name | Type |
+| --- | --- |
+| `TenantId` | Keyword |
+| `FlowId` | Keyword |
+| `FlowVersion` | Keyword |
 
-Never store secrets or PII in Search Attributes. Fairness key on start = `tenant_id`.
+Example (`tcld` / operator CLI shapes vary by account tooling):
+
+```bash
+# Illustrative — use your Cloud account’s SA create command
+temporal operator search-attribute create --name TenantId --type Keyword
+temporal operator search-attribute create --name FlowId --type Keyword
+temporal operator search-attribute create --name FlowVersion --type Keyword
+```
+
+Code keys live in `packages/flowforge-temporal` (`CUSTOM_SEARCH_ATTRIBUTE_KEYS`).  
+Local WorkflowEnvironment tests pass `search_attributes=list(CUSTOM_SEARCH_ATTRIBUTE_KEYS)`.
+
+**Never** store secrets or PII in Search Attributes (Visibility indexes plain values).  
+Fairness key on start = `tenant_id`.
+
+## Runs Visibility list (F1)
+
+- `GET /api/runs?tenant_id=&flow_id=&flow_version=&status=` — Temporal Visibility List Filters (eventually consistent).
+- `GET /api/runs/{workflow_id}?run_id=` — `DescribeWorkflowExecution` (authoritative).
+- SPA: `/runs` filter by FlowId; `/runs/:workflowId` opens Describe detail with UX copy for eventual consistency.
 
 ## Worker (A4)
 
