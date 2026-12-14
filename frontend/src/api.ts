@@ -253,12 +253,65 @@ export async function configureWebhook(
 
 export type ApprovalDecision = 'approve' | 'reject'
 
+export type ApprovalDecisionAudit = {
+  id: string
+  actor_id: string
+  decision: string
+  note: string | null
+  update_id: string | null
+  decided_at: string
+}
+
+export type HumanTask = {
+  id: string
+  tenant_id: string
+  workflow_id: string
+  run_id: string | null
+  flow_id: string
+  flow_version: string
+  node_id: string
+  label: string | null
+  status: string
+  assignees: string[]
+  created_at: string
+  completed_at: string | null
+  decision: ApprovalDecisionAudit | null
+}
+
 export type DecisionResult = {
   status: 'accepted'
   task_id: string
   decision: ApprovalDecision
   actor: string
   note: string | null
+  workflow_id?: string | null
+  update?: Record<string, unknown> | null
+}
+
+export async function listApprovals(options: {
+  tenantId?: string
+  status?: 'open' | 'completed' | 'all'
+  assignee?: string
+} = {}): Promise<HumanTask[]> {
+  const params = new URLSearchParams({
+    tenant_id: options.tenantId ?? DEFAULT_TENANT_ID,
+  })
+  if (options.status && options.status !== 'all') {
+    params.set('status', options.status)
+  }
+  if (options.assignee?.trim()) {
+    params.set('assignee', options.assignee.trim())
+  }
+  const res = await fetch(`${API_BASE}/api/approvals?${params}`, withAuth())
+  return parseJson<HumanTask[]>(res)
+}
+
+export async function getApproval(taskId: string): Promise<HumanTask> {
+  const res = await fetch(
+    `${API_BASE}/api/approvals/${encodeURIComponent(taskId)}`,
+    withAuth(),
+  )
+  return parseJson<HumanTask>(res)
 }
 
 export async function submitApprovalDecision(options: {

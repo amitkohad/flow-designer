@@ -138,6 +138,8 @@ class FlowforgeFlow:
         }
         outgoing: dict[str, list[str]] = {nid: [] for nid in nodes}
         incoming: dict[str, list[str]] = {nid: [] for nid in nodes}
+        # source -> [(target, path_label)] for HumanApproval approve/reject routing.
+        labeled_out: dict[str, list[tuple[str, Any]]] = {nid: [] for nid in nodes}
         for edge in ir.get("edges", []) or []:
             if not isinstance(edge, dict):
                 continue
@@ -147,6 +149,9 @@ class FlowforgeFlow:
                 if source in outgoing and target in nodes:
                     outgoing[source].append(target)
                     incoming[target].append(source)
+                    labeled_out[source].append(
+                        (target, edge.get("path_label", edge.get("pathLabel")))
+                    )
 
         current = ir.get("entry")
         if not isinstance(current, str) or current not in nodes:
@@ -201,7 +206,23 @@ class FlowforgeFlow:
                 )
                 steps.append(step)
                 approval_results.append(approval)
-                current = _single_out(outgoing, current)
+                decision = str(approval.get("decision") or "")
+                nxt = _next_after_approval(labeled_out.get(current) or [], decision)
+                if nxt is None:
+                    return {
+                        "status": "failed",
+                        "node_count": len(nodes),
+                        "steps": steps,
+                        "http_results": http_results,
+                        "merge_results": merge_results,
+                        "approval_results": approval_results,
+                        "failed_node": current,
+                        "error": (
+                            f"HumanApproval '{current}' has no outbound for "
+                            f"decision '{decision}'"
+                        ),
+                    }
+                current = nxt
                 continue
 
             if ntype == _NODE_END:
@@ -597,6 +618,33 @@ def _run_context(ir: dict[str, Any]) -> dict[str, str]:
 def _single_out(outgoing: dict[str, list[str]], node_id: str) -> str | None:
     outs = outgoing.get(node_id) or []
     return outs[0] if outs else None
+
+
+def _next_after_approval(
+    outbound: list[tuple[str, Any]], decision: str
+) -> str | None:
+    """Route approve/reject per labeled outs; single out is used for both."""
+    if not outbound:
+        return None
+    if len(outbound) == 1:
+        return outbound[0][0]
+    wanted = str(decision).strip().lower()
+    for target, label in outbound:
+        key = _decision_label(label)
+        if key == wanted:
+            return target
+    return None
+
+
+def _decision_label(raw: Any) -> str | None:
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    key = raw.strip().lower().replace(" ", "").replace("-", "_")
+    if key in {"approve", "approved", "approval", "path_approve", "yes"}:
+        return "approve"
+    if key in {"reject", "rejected", "rejection", "path_reject", "no", "deny"}:
+        return "reject"
+    return None
 
 
 def _find_merge_for_split(
