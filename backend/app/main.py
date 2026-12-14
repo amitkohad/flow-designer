@@ -1,4 +1,4 @@
-"""Flowforge BFF — health, Temporal, Flows, publish/runs, triggers, RBAC (I1)."""
+"""Flowforge BFF — health, Temporal, Flows, triggers, connectors (G1), RBAC (I1)."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from flowforge_temporal import (
 
 from app.approvals import router as approvals_router
 from app.authz import AuthzMiddleware
+from app.connectors import router as connectors_router
 from app.flows import router as flows_router
 from app.runs import router as runs_router
 from app.webhooks import router as webhooks_router
@@ -24,7 +25,8 @@ app = FastAPI(
         "Platform BFF: Temporal Cloud auth (A2), Flow schema (A3), "
         "interpreter Workflow start + Search Attributes / Fairness (A4), "
         "Flows home list/search (B1), linear IR publish + version-pinned runs (B2), "
-        "Run now + webhook triggers (B3), product RBAC v0 (I1)."
+        "Run now + webhook triggers (B3), "
+        "Connectors catalog + secret store (G1), product RBAC v0 (I1)."
     ),
 )
 
@@ -46,6 +48,7 @@ app.include_router(webhooks_router)
 app.include_router(workflows_router)
 app.include_router(approvals_router)
 app.include_router(runs_router)
+app.include_router(connectors_router)
 
 
 @app.get("/health")

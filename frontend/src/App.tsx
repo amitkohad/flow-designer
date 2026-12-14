@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
 import { ApprovalsPage } from './pages/ApprovalsPage'
+import { ConnectorsCatalog } from './pages/ConnectorsCatalog'
 import { DesignerShell } from './pages/DesignerShell'
 import { FlowsHome } from './pages/FlowsHome'
 import { StubPage } from './pages/StubPage'
@@ -31,15 +32,7 @@ export default function App() {
             />
           }
         />
-        <Route
-          path="connectors"
-          element={
-            <StubPage
-              title="Connectors"
-              blurb="HTTP and connector catalog stubs land with Cap #4."
-            />
-          }
-        />
+        <Route path="connectors" element={<ConnectorsCatalog />} />
         <Route path="*" element={<Navigate to="/flows" replace />} />
       </Route>
     </Routes>

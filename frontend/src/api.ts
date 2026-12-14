@@ -205,3 +205,77 @@ export async function submitApprovalDecision(options: {
   )
   return parseJson<DecisionResult>(res)
 }
+
+export type ConnectorAuthStatus =
+  | 'not_configured'
+  | 'configured'
+  | 'not_required'
+
+export type ConnectorField = {
+  key: string
+  label: string
+  secret: boolean
+  input: 'text' | 'password' | 'url'
+  required: boolean
+  placeholder: string
+}
+
+export type ConnectorCatalogItem = {
+  type: string
+  title: string
+  description: string
+  activity_name: string
+  auth_mode: 'credentials' | 'optional' | 'none'
+  auth_status: ConnectorAuthStatus
+  instance_id: string | null
+  secret_ref: string | null
+  has_secret: boolean
+  config: Record<string, unknown>
+  fields: ConnectorField[]
+}
+
+export async function listConnectors(
+  tenantId = DEFAULT_TENANT_ID,
+): Promise<ConnectorCatalogItem[]> {
+  const params = new URLSearchParams({ tenant_id: tenantId })
+  const res = await fetch(
+    `${API_BASE}/api/connectors?${params}`,
+    withAuth(),
+  )
+  return parseJson<ConnectorCatalogItem[]>(res)
+}
+
+export async function configureConnector(
+  connectorType: string,
+  options: {
+    tenantId?: string
+    credentials?: Record<string, string>
+    config?: Record<string, unknown>
+  } = {},
+): Promise<ConnectorCatalogItem> {
+  const res = await fetch(
+    `${API_BASE}/api/connectors/${encodeURIComponent(connectorType)}/configure`,
+    withAuth({
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        tenant_id: options.tenantId ?? DEFAULT_TENANT_ID,
+        credentials: options.credentials ?? {},
+        config: options.config ?? {},
+      }),
+    }),
+  )
+  return parseJson<ConnectorCatalogItem>(res)
+}
+
+export async function clearConnectorCredentials(
+  connectorType: string,
+  tenantId = DEFAULT_TENANT_ID,
+): Promise<ConnectorCatalogItem> {
+  const params = new URLSearchParams({ tenant_id: tenantId })
+  const res = await fetch(
+    `${API_BASE}/api/connectors/${encodeURIComponent(connectorType)}/credentials?${params}`,
+    withAuth({ method: 'DELETE' }),
+  )
+  return parseJson<ConnectorCatalogItem>(res)
+}

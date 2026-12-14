@@ -95,3 +95,37 @@ class WebhookInboundBody(BaseModel):
     """Optional JSON body for webhook-triggered runs (becomes workflow inputs)."""
 
     inputs: dict[str, Any] = Field(default_factory=dict)
+
+
+class ConnectorFieldOut(BaseModel):
+    key: str
+    label: str
+    secret: bool
+    input: Literal["text", "password", "url"]
+    required: bool
+    placeholder: str
+
+
+class ConnectorCatalogItem(BaseModel):
+    """MVP pack row for Connectors UI — never includes credential values."""
+
+    type: str
+    title: str
+    description: str
+    activity_name: str
+    auth_mode: Literal["credentials", "optional", "none"]
+    auth_status: Literal["not_configured", "configured", "not_required"]
+    instance_id: uuid.UUID | None = None
+    secret_ref: uuid.UUID | None = None
+    has_secret: bool = False
+    config: dict[str, Any] = Field(default_factory=dict)
+    fields: list[ConnectorFieldOut] = Field(default_factory=list)
+
+
+class ConfigureConnectorBody(BaseModel):
+    """Save credentials into the secret store and upsert ConnectorInstance."""
+
+    tenant_id: str = Field(min_length=1, max_length=128)
+    credentials: dict[str, str] = Field(default_factory=dict)
+    config: dict[str, Any] = Field(default_factory=dict)
+

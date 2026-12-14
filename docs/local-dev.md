@@ -204,9 +204,34 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST \
   -d '{"task_id":"demo-approve-vendor","decision":"approve"}'
 ```
 
+## Connectors catalog + secret store (G1)
+
+MVP pack (HTTP, Webhook, Email/Slack notify, Python sandbox) is listed under **Connectors**. Configure actions write credentials into the encrypted secret store (`secrets` table via Fernet) and upsert `connector_instances` — never Temporal Workflow payloads or Search Attributes / Visibility.
+
+Optional env:
+
+```text
+SECRET_STORE_KEY=<fernet-key-or-passphrase>
+```
+
+Local/dev falls back to a derived key when unset. After migrate:
+
+```bash
+./scripts/migrate-db.sh
+
+curl -s 'http://127.0.0.1:8000/api/connectors?tenant_id=acme'
+
+curl -s -X PUT 'http://127.0.0.1:8000/api/connectors/http/configure' \
+  -H 'content-type: application/json' \
+  -d '{"tenant_id":"acme","credentials":{"auth_header_name":"Authorization","auth_header_value":"Bearer …"}}'
+```
+
+SPA: [http://127.0.0.1:5173/connectors](http://127.0.0.1:5173/connectors).
+
 ## Out of scope / later
 
 - Full canvas / publish modal UI (Epic H)
 - Human approval Temporal Update + inbox projection (Epic D)
+- HTTP/notify Activity wiring that *consumes* SecretRef (G2)
 - Schedule triggers (`004`)
 - Audit events + version history UI (I2)
