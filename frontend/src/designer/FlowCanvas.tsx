@@ -23,9 +23,17 @@ import {
   nodeTitle,
   routeNodeToMerge,
   updateMergeJoinPolicy,
+  updateNodeDataFields,
   withDefaultPositions,
   type DraftGraph,
+  type DraftNode,
 } from './graphModel'
+import {
+  getHttpNodeConfig,
+  getNotifyNodeConfig,
+  HttpNodeInspector,
+  NotifyNodeInspector,
+} from './HttpNotifyInspector'
 import { InsertableEdge, type InsertableFlowEdge } from './InsertableEdge'
 import { InsertNodePopover } from './InsertNodePopover'
 import type { InsertableNodeType } from './insertCatalog'
@@ -113,7 +121,7 @@ function FlowCanvasInner({ graph, onGraphChange }: FlowCanvasProps) {
     null,
   )
   const [selectMergeId, setSelectMergeId] = useState<string | null>(null)
-  const [inspectedMergeId, setInspectedMergeId] = useState<string | null>(null)
+  const [inspectedNodeId, setInspectedNodeId] = useState<string | null>(null)
 
   const handleDuplicate = useCallback(
     (id: string) => {
@@ -126,10 +134,10 @@ function FlowCanvasInner({ graph, onGraphChange }: FlowCanvasProps) {
   const handleDelete = useCallback(
     (id: string) => {
       if (selectMergeId) return
-      if (inspectedMergeId === id) setInspectedMergeId(null)
+      if (inspectedNodeId === id) setInspectedNodeId(null)
       onGraphChange(deleteNode(graph, id))
     },
-    [graph, onGraphChange, selectMergeId, inspectedMergeId],
+    [graph, onGraphChange, selectMergeId, inspectedNodeId],
   )
 
   const handleOpenInsert = useCallback(
@@ -159,7 +167,7 @@ function FlowCanvasInner({ graph, onGraphChange }: FlowCanvasProps) {
   const handleStartSelectNodes = useCallback((mergeId: string) => {
     setInsertEdgeId(null)
     setInsertAnchor(null)
-    setInspectedMergeId(null)
+    setInspectedNodeId(null)
     setSelectMergeId(mergeId)
   }, [])
 
@@ -214,26 +222,31 @@ function FlowCanvasInner({ graph, onGraphChange }: FlowCanvasProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [graph, selectMergeId])
 
-  // Drop select mode / inspector if the Merge was deleted.
+  // Drop select mode / inspector if the target node was deleted.
   useEffect(() => {
     const mergeStillThere = (id: string | null) =>
       Boolean(id && graph.nodes.some((n) => n.id === id && n.type === 'Merge'))
     if (selectMergeId && !mergeStillThere(selectMergeId)) {
       setSelectMergeId(null)
     }
-    if (inspectedMergeId && !mergeStillThere(inspectedMergeId)) {
-      setInspectedMergeId(null)
+    if (
+      inspectedNodeId &&
+      !graph.nodes.some((n) => n.id === inspectedNodeId)
+    ) {
+      setInspectedNodeId(null)
     }
-  }, [graph, selectMergeId, inspectedMergeId])
+  }, [graph, selectMergeId, inspectedNodeId])
 
-  const inspectedMerge = useMemo(() => {
-    if (!inspectedMergeId) return null
-    return (
-      graph.nodes.find(
-        (n) => n.id === inspectedMergeId && n.type === 'Merge',
-      ) ?? null
-    )
-  }, [graph, inspectedMergeId])
+  const inspectedNode = useMemo((): DraftNode | null => {
+    if (!inspectedNodeId) return null
+    return graph.nodes.find((n) => n.id === inspectedNodeId) ?? null
+  }, [graph, inspectedNodeId])
+
+  const inspectedMerge =
+    inspectedNode?.type === 'Merge' ? inspectedNode : null
+  const inspectedHttp = inspectedNode?.type === 'HTTP' ? inspectedNode : null
+  const inspectedNotify =
+    inspectedNode?.type === 'Notify' ? inspectedNode : null
 
   return (
     <div className="ff-flow-canvas-layout" data-testid="flow-canvas-layout">
@@ -264,15 +277,19 @@ function FlowCanvasInner({ graph, onGraphChange }: FlowCanvasProps) {
           onNodeClick={(_event, node) => {
             if (selectMergeId) return
             const draftNode = graph.nodes.find((n) => n.id === node.id)
-            if (draftNode?.type === 'Merge') {
-              setInspectedMergeId(node.id)
+            if (
+              draftNode?.type === 'Merge' ||
+              draftNode?.type === 'HTTP' ||
+              draftNode?.type === 'Notify'
+            ) {
+              setInspectedNodeId(node.id)
             } else {
-              setInspectedMergeId(null)
+              setInspectedNodeId(null)
             }
           }}
           onPaneClick={() => {
             handleCloseInsert()
-            if (!selectMergeId) setInspectedMergeId(null)
+            if (!selectMergeId) setInspectedNodeId(null)
           }}
         >
           <Background
@@ -304,7 +321,41 @@ function FlowCanvasInner({ graph, onGraphChange }: FlowCanvasProps) {
               updateMergeJoinPolicy(graph, inspectedMerge.id, next),
             )
           }
-          onClose={() => setInspectedMergeId(null)}
+          onClose={() => setInspectedNodeId(null)}
+        />
+      ) : null}
+      {inspectedHttp && !selectMergeId ? (
+        <HttpNodeInspector
+          nodeId={inspectedHttp.id}
+          title={nodeTitle(inspectedHttp)}
+          config={getHttpNodeConfig(
+            (inspectedHttp.data ?? inspectedHttp.config ?? {}) as Record<
+              string,
+              unknown
+            >,
+          )}
+          onChange={(next) =>
+            onGraphChange(updateNodeDataFields(graph, inspectedHttp.id, next))
+          }
+          onClose={() => setInspectedNodeId(null)}
+        />
+      ) : null}
+      {inspectedNotify && !selectMergeId ? (
+        <NotifyNodeInspector
+          nodeId={inspectedNotify.id}
+          title={nodeTitle(inspectedNotify)}
+          config={getNotifyNodeConfig(
+            (inspectedNotify.data ?? inspectedNotify.config ?? {}) as Record<
+              string,
+              unknown
+            >,
+          )}
+          onChange={(next) =>
+            onGraphChange(
+              updateNodeDataFields(graph, inspectedNotify.id, next),
+            )
+          }
+          onClose={() => setInspectedNodeId(null)}
         />
       ) : null}
     </div>

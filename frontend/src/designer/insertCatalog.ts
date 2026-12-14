@@ -2,6 +2,7 @@
 
 export type InsertableNodeType =
   | 'HTTP'
+  | 'Notify'
   | 'HumanApproval'
   | 'Split'
   | 'Merge'
@@ -20,7 +21,7 @@ export type InsertCatalogItem = {
   defaultData?: Record<string, unknown>
 }
 
-/** Ordered catalog: HTTP, Human approval, Split, Merge, Wait. */
+/** Ordered catalog: HTTP, Notify, Human approval, Split, Merge, Wait. */
 export const INSERT_CATALOG: InsertCatalogItem[] = [
   {
     type: 'HTTP',
@@ -29,7 +30,28 @@ export const INSERT_CATALOG: InsertCatalogItem[] = [
     icon: 'H',
     defaultLabel: 'HTTP request',
     defaultSubtitle: 'Execute HTTP Activity',
-    defaultData: { method: 'GET', url: '' },
+    defaultData: {
+      method: 'GET',
+      url: '',
+      retry_preset: 'default',
+      use_connector_secret: false,
+    },
+  },
+  {
+    type: 'Notify',
+    title: 'Notify',
+    description: 'Send email or Slack via notify Activity',
+    icon: 'N',
+    defaultLabel: 'Notify',
+    defaultSubtitle: 'Email or Slack notification',
+    defaultData: {
+      channel: 'slack',
+      message: '',
+      to: '',
+      subject: 'Flowforge notification',
+      retry_preset: 'default',
+      use_connector_secret: true,
+    },
   },
   {
     type: 'HumanApproval',

@@ -251,6 +251,20 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST \
   -d '{"task_id":"demo-approve-vendor","decision":"approve"}'
 ```
 
+## HTTP + notify Activities (G2)
+
+HTTP nodes accept `retry_preset` (`default` / `aggressive` / `none`) and `use_connector_secret`. When enabled, the Python `http_request` Activity loads Authorization (or configured header) from the HTTP connector secret store — never from Workflow args or Visibility.
+
+Notify nodes (`Notify`) run the `notify` Activity for Slack (webhook/token) or email (SMTP). Credentials come from the Email/Slack connector instance in the secret store.
+
+Designer: click an HTTP or Notify node to edit method/URL/channel/message/retry/secret flags. Insert catalog includes **Notify**.
+
+```bash
+cd worker && source .venv/bin/activate
+pip install -e ../packages/flowforge-temporal -e ../packages/flowforge-ir -e ".[dev]"
+pytest tests/test_http_notify_g2.py
+```
+
 ## Connectors catalog + secret store (G1)
 
 MVP pack (HTTP, Webhook, Email/Slack notify, Python sandbox) is listed under **Connectors**. Configure actions write credentials into the encrypted secret store (`secrets` table via Fernet) and upsert `connector_instances` — never Temporal Workflow payloads or Search Attributes / Visibility.

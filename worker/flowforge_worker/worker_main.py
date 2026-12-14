@@ -18,6 +18,7 @@ from flowforge_worker.activities import (
     durable_noop_activity,
     http_request_activity,
     noop_activity,
+    notify_activity,
 )
 from flowforge_worker.workflows import FlowforgeFlow
 
@@ -35,6 +36,7 @@ async def run_worker() -> None:
             http_request_activity,
             create_human_task_activity,
             complete_human_task_activity,
+            notify_activity,
         ],
     )
     print(

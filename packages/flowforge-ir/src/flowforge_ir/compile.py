@@ -17,6 +17,7 @@ from flowforge_ir.schema import (
     NODE_TYPE_HUMAN_APPROVAL,
     NODE_TYPE_MANUAL,
     NODE_TYPE_MERGE,
+    NODE_TYPE_NOTIFY,
     NODE_TYPE_SPLIT,
     NODE_TYPE_WAIT,
 )
@@ -136,6 +137,7 @@ def _normalize_type(raw: Any, node_id: str, *, allow_canvas: bool) -> str:
         if not allow_canvas and alias not in {
             NODE_TYPE_MANUAL,
             NODE_TYPE_HTTP,
+            NODE_TYPE_NOTIFY,
             NODE_TYPE_WAIT,
             NODE_TYPE_END,
         }:
@@ -146,6 +148,7 @@ def _normalize_type(raw: Any, node_id: str, *, allow_canvas: bool) -> str:
     allowed = CANVAS_NODE_TYPES if allow_canvas else {
         NODE_TYPE_MANUAL,
         NODE_TYPE_HTTP,
+        NODE_TYPE_NOTIFY,
         NODE_TYPE_WAIT,
         NODE_TYPE_END,
     }
@@ -173,12 +176,29 @@ def _normalize_config(node: dict[str, Any], node_type: str) -> dict[str, Any]:
         config: dict[str, Any] = {
             "method": str(method).upper() if method is not None else "GET",
             "url": str(url) if url is not None else "",
+            "retry_preset": str(raw.get("retry_preset") or "default"),
+            "use_connector_secret": bool(raw.get("use_connector_secret", False)),
         }
         headers = raw.get("headers")
         if isinstance(headers, dict):
+            # Static non-secret headers only — credentials live in the secret store.
             config["headers"] = {
                 str(k): str(v) for k, v in headers.items() if v is not None
             }
+        return config
+
+    if node_type == NODE_TYPE_NOTIFY:
+        channel = str(raw.get("channel") or "slack").strip().lower()
+        if channel not in {"slack", "email"}:
+            channel = "slack"
+        config = {
+            "channel": channel,
+            "message": str(raw.get("message") or ""),
+            "to": str(raw.get("to") or raw.get("recipient") or ""),
+            "subject": str(raw.get("subject") or "Flowforge notification"),
+            "retry_preset": str(raw.get("retry_preset") or "default"),
+            "use_connector_secret": bool(raw.get("use_connector_secret", True)),
+        }
         return config
 
     if node_type == NODE_TYPE_WAIT:
