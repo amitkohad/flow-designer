@@ -64,10 +64,31 @@ export type WebhookTrigger = {
   created_at: string
 }
 
+function formatErrorBody(detail: string): string {
+  let message = detail
+  try {
+    const parsed = JSON.parse(detail) as { detail?: unknown }
+    if (typeof parsed.detail === 'string') {
+      message = parsed.detail
+    } else if (
+      parsed.detail &&
+      typeof parsed.detail === 'object' &&
+      'message' in (parsed.detail as object)
+    ) {
+      message = String((parsed.detail as { message: unknown }).message)
+    } else if (parsed.detail != null) {
+      message = JSON.stringify(parsed.detail)
+    }
+  } catch {
+    // keep raw text
+  }
+  return message
+}
+
 async function parseJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const detail = await res.text()
-    throw new ApiError(res.status, detail || `HTTP ${res.status}`)
+    throw new ApiError(res.status, formatErrorBody(detail || `HTTP ${res.status}`))
   }
   return (await res.json()) as T
 }
@@ -363,4 +384,96 @@ export async function getRun(
     withAuth(),
   )
   return parseJson<RunDetail>(res)
+}
+
+export type ScheduleOverlap = 'skip'
+
+export type ScheduleRecord = {
+  schedule_id: string
+  name: string
+  tenant_id: string
+  flow_id: string
+  flow_version: number
+  timezone: string
+  hour: number
+  minute: number
+  overlap: ScheduleOverlap
+  overlap_policy: string
+  paused: boolean
+  next_action_times: string[]
+}
+
+export type SchedulePreview = {
+  timezone: string
+  hour: number
+  minute: number
+  overlap: ScheduleOverlap
+  overlap_policy: string
+  next_action_times: string[]
+}
+
+export type CreateScheduleInput = {
+  name: string
+  flow_id: string
+  flow_version: number
+  timezone?: string
+  hour?: number
+  minute?: number
+  overlap?: ScheduleOverlap
+  tenant_id?: string
+}
+
+export async function listSchedules(
+  tenantId = DEFAULT_TENANT_ID,
+): Promise<ScheduleRecord[]> {
+  const params = new URLSearchParams({ tenant_id: tenantId })
+  const res = await fetch(`${API_BASE}/api/schedules?${params}`, withAuth())
+  return parseJson<ScheduleRecord[]>(res)
+}
+
+export async function previewSchedule(input: {
+  timezone: string
+  hour: number
+  minute: number
+  overlap?: ScheduleOverlap
+  count?: number
+}): Promise<SchedulePreview> {
+  const res = await fetch(
+    `${API_BASE}/api/schedules/preview`,
+    withAuth({
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        timezone: input.timezone,
+        hour: input.hour,
+        minute: input.minute,
+        overlap: input.overlap ?? 'skip',
+        count: input.count ?? 5,
+      }),
+    }),
+  )
+  return parseJson<SchedulePreview>(res)
+}
+
+export async function createSchedule(
+  input: CreateScheduleInput,
+): Promise<ScheduleRecord> {
+  const res = await fetch(
+    `${API_BASE}/api/schedules`,
+    withAuth({
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: input.name,
+        tenant_id: input.tenant_id ?? DEFAULT_TENANT_ID,
+        flow_id: input.flow_id,
+        flow_version: input.flow_version,
+        timezone: input.timezone ?? 'Asia/Kolkata',
+        hour: input.hour ?? 2,
+        minute: input.minute ?? 0,
+        overlap: input.overlap ?? 'skip',
+      }),
+    }),
+  )
+  return parseJson<ScheduleRecord>(res)
 }
