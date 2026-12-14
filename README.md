@@ -38,6 +38,7 @@ Details: [docs/local-dev.md](docs/local-dev.md).
 - Postgres Flow schema (A3): `./scripts/migrate-db.sh` then draft APIs under `/api/flows`
 - Interpreter start (A4): `POST /api/workflows/start` with TenantId/FlowId/FlowVersion SAs + Fairness key = tenant
 - Linear IR publish (B2): `POST /api/flows/{id}/publish` then `POST /api/flows/{id}/versions/{n}/runs`
+- Product RBAC v0 (I1): `X-Flowforge-Roles` gates edit/publish/operate/approve (`POST /api/approvals/decisions`)
 
 ## Stack constraints
 

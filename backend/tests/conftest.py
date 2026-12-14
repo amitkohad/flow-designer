@@ -51,7 +51,15 @@ def client(migrated_database: str) -> TestClient:
         session.query(Flow).delete()
         session.commit()
 
-    with TestClient(app) as test_client:
+    # Existing critical-path tests assume a builder with full product roles.
+    # Restricted-role cases set X-Flowforge-Roles explicitly per request.
+    with TestClient(
+        app,
+        headers={
+            "X-Flowforge-User": "test-builder",
+            "X-Flowforge-Roles": "editor,publisher,operator,approver",
+        },
+    ) as test_client:
         yield test_client
 
 

@@ -1,0 +1,112 @@
+.approvals-page {
+  padding: 1.75rem 2rem 2.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.approvals-header h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+.approvals-lede {
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.approval-task {
+  max-width: 36rem;
+  padding: 1.25rem 1.35rem 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: #fff;
+}
+
+.approval-task h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.approval-context {
+  margin: 0.4rem 0 1.1rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.approval-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.approval-decision {
+  margin: 0;
+  padding: 0;
+  border: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+}
+
+.approval-decision legend {
+  padding: 0;
+  margin: 0 0 0.35rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  width: 100%;
+}
+
+.approval-decision label {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  color: var(--ink);
+}
+
+.approval-note {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.approval-note textarea {
+  font: inherit;
+  font-weight: 400;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  padding: 0.65rem 0.75rem;
+  resize: vertical;
+  background: #fff;
+}
+
+.approval-forbidden {
+  margin: 0.85rem 0 0;
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: #8a2f2f;
+}
+
+.approval-forbidden-detail,
+.approval-error {
+  margin: 0.35rem 0 0;
+  color: #8a2f2f;
+  font-size: 0.9rem;
+}
+
+.approval-ok {
+  margin: 0.85rem 0 0;
+  color: #2f6b3a;
+  font-size: 0.95rem;
+}

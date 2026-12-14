@@ -14,6 +14,8 @@ from flowforge_temporal import (
 from flowforge_temporal.start import start_flowforge_flow
 from pydantic import BaseModel, Field
 
+from app.authz import RequireOperateRun
+
 router = APIRouter(prefix="/api/workflows", tags=["workflows"])
 
 
@@ -26,7 +28,10 @@ class StartWorkflowBody(BaseModel):
 
 
 @router.post("/start", status_code=status.HTTP_201_CREATED)
-async def start_workflow(body: StartWorkflowBody) -> dict[str, Any]:
+async def start_workflow(
+    body: StartWorkflowBody,
+    _principal: RequireOperateRun,
+) -> dict[str, Any]:
     """
     Start FlowforgeFlow on the configured task queue.
 

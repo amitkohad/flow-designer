@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
+import { ApprovalsPage } from './pages/ApprovalsPage'
 import { DesignerShell } from './pages/DesignerShell'
 import { FlowsHome } from './pages/FlowsHome'
 import { StubPage } from './pages/StubPage'
@@ -20,15 +21,7 @@ export default function App() {
             />
           }
         />
-        <Route
-          path="approvals"
-          element={
-            <StubPage
-              title="Approvals"
-              blurb="Human-in-the-loop inbox stub for later Update-backed approvals."
-            />
-          }
-        />
+        <Route path="approvals" element={<ApprovalsPage />} />
         <Route
           path="schedules"
           element={
